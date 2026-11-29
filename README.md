@@ -21,7 +21,7 @@ View your app in AI Studio: https://ai.studio/apps/03717392-a10d-44f4-80f2-0d50c
 
 ## Android
 
-Use Node.js 22 or later, JDK 21, and the Android SDK Platform 36 and Build-Tools 36 packages. Configure the Android SDK before running Gradle. Capacitor generates the native plugin files during sync.
+Use Node.js 22 or later, JDK 21, and the Android SDK Platform 36 and Build-Tools 35.0.0 packages. Configure the Android SDK before running Gradle. Capacitor generates the native plugin files during sync.
 
 ```sh
 npm ci
