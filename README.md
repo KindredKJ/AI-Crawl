@@ -18,3 +18,16 @@ View your app in AI Studio: https://ai.studio/apps/03717392-a10d-44f4-80f2-0d50c
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+## Android
+
+Use Node.js 22 or later, JDK 21, and the Android SDK Platform 36 and Build-Tools 36 packages. Configure the Android SDK before running Gradle. Capacitor generates the native plugin files during sync.
+
+```sh
+npm ci
+npm run cap:sync
+cd android
+./gradlew :app:assembleDebug
+```
+
+The app ID remains `com.neoapps.aicrawl`. Signed releases use the existing release keystore and Gradle signing variables `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. Keep keystores and passwords outside the repository.
