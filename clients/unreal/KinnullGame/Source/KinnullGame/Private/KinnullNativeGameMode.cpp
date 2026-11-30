@@ -170,11 +170,17 @@ void AKinnullNativeGameMode::BeginPlay()
 {
     Super::BeginPlay();
     LoadSavedState();
-    // Supply a guaranteed in-world spawn point even when no custom .umap exists.
-    // The saved position is restored after possession once the player controller is available.
-    GetWorld()->SpawnActor<APlayerStart>(
-        APlayerStart::StaticClass(),
-        FTransform(FRotator::ZeroRotator, Grid(2, 2, 145.f)));
+    // Preserve the authored PlayerStart in /Game/Kinnull/Maps/Awakening.
+    // Only create a fallback when an older manually opened map has none.
+    // Spawning an additional start every run would make player placement ambiguous.
+    TArray<AActor*> ExistingStarts;
+    UGameplayStatics::GetAllActorsOfClass(this, APlayerStart::StaticClass(), ExistingStarts);
+    if (ExistingStarts.IsEmpty())
+    {
+        GetWorld()->SpawnActor<APlayerStart>(
+            APlayerStart::StaticClass(),
+            FTransform(FRotator::ZeroRotator, Grid(2, 2, 145.f)));
+    }
     GenerateFacility();
     if (State->Phase == EKinnullPhase::Escape) StartCombatWave(1);
     else if (State->Phase == EKinnullPhase::Complete) bCombatActivated = false;
