@@ -24,6 +24,8 @@ assert.match(map,/SPAWN_POSITION\s*=\s*unreal\.Vector\(440\.0,\s*440\.0,\s*145\.
 assert.match(map,/save_current_level\(\)/);
 assert.match(map,/KINNULL_NATIVE_ENTRY_OK/);
 assert.match(mode,/void AKinnullNativeGameMode::BeginPlay\(\)/);
+assert.match(mode,/GetAllActorsOfClass\(this, APlayerStart::StaticClass\(\), ExistingStarts\)/);
+assert.match(mode,/if \(ExistingStarts.IsEmpty\(\)\)/);
 assert.match(mode,/GenerateFacility\(\);/);
 assert.match(mode,/PlayVoiceCue\(TEXT\("VO_KINNULL_AWAKEN"\)\)/);
 assert.match(mode,/void AKinnullNativeGameMode::Interact\(/);
