@@ -75,6 +75,7 @@ private:
     void Fire();
     void Dodge();
     FVector2D AIDirectionalInput = FVector2D::ZeroVector;
+    float LastAIMovementUpdateTime = -1000.f;
     bool bDispatchingAI = false;
     int32 ComboChain = 0;
     float PreviousHitTime = -1000.f;
