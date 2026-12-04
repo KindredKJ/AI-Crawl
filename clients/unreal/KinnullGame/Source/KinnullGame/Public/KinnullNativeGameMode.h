@@ -46,6 +46,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<AStrataCrawlProgressionDirector> CampaignDirector;
     float NextSectorEncounterDelay = 8.f;
     void SpawnSectorEncounter();
+    void ApplySectorAtmosphere(int32 Sector);
     UPROPERTY(Transient) TArray<TObjectPtr<AKinnullPropActor>> Props;
     UPROPERTY(Transient) TObjectPtr<AKinnullPropActor> InnerGate;
     UPROPERTY(Transient) TObjectPtr<AKinnullPropActor> OuterGate;
