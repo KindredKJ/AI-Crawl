@@ -7,6 +7,7 @@
 #include "StrataCrawlSystems.generated.h"
 
 class UMaterialParameterCollection;
+class UMaterialInstanceDynamic;
 class UPostProcessComponent;
 class UBorder;
 class UProgressBar;
@@ -104,6 +105,7 @@ class KINNULLGAME_API UStrataCrawlVisualComponent : public UActorComponent
     GENERATED_BODY()
 public:
     UStrataCrawlVisualComponent();
+    virtual void BeginPlay() override;
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* Function) override;
 
     // Optional artist-owned MPC; a native postprocess fallback works without it.
@@ -127,6 +129,8 @@ private:
     int32 EntropyHeat = 0;
     bool bDesperationWindow = false;
     bool bGenesisAura = false;
+    UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> DynamicRelicMaterials;
+    void BuildMaterialBindings();
     void UpdateVisuals();
 };
 
