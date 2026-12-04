@@ -6,7 +6,7 @@ Target: Unreal Engine 5.8, the existing KinnullGame runtime module. No second AI
 
 - StrataCrawlSystems.h/.cpp: five rarity tiers and Prismatic Crimson Genesis relic color, programmatic UMG HUD, overclock/desperation/entropy parameter output, native postprocess fallback and JSON progression serialization.
 - KinnullNativePawn: real successful-hit combo/XP updates, persisted levels/gear/lore, AI/human/hybrid control, live HUD and postprocess.
-- KinnullNativeGameMode: real existing firewall guardian defeat grants the uniquely identified Genesis Prime relic. Actual combat wave drives the entropy display.
+- KinnullNativeGameMode: real existing firewall guardian defeat grants the uniquely identified Genesis Prime relic. Actual combat wave drives the entropy display. The equipped Genesis Prime relic is saved and contributes 1.25x weapon damage and 10% cooldown reduction for subsequent native attacks.
 - KinnullGame.Build.cs: UMG, Slate, SlateCore, Json and JsonUtilities are built-in Unreal modules.
 - Source-only test: npm run test:native-source, also integrated into Verify CI.
 
@@ -28,7 +28,7 @@ SubmitAIMovement accepts a bounded XY movement frame. SubmitAIAction allows only
 
 ## Persistence
 
-Progression, gear (including all five rarity tiers), shards, skills, liberated sectors, discovered lore and position use Saved/StrataCast/StrataCastMasterSave.json, format v1. Invalid JSON or out-of-range values are rejected. Writes use a same-directory temporary file and preserve a previous complete .bak file for recovery.
+Progression, equipped relic identity, gear (including all five rarity tiers), shards, skills, liberated sectors, discovered lore and position use Saved/StrataCast/StrataCastMasterSave.json, format v1. Invalid JSON or out-of-range values are rejected. Writes use a same-directory temporary file and preserve a previous complete .bak file for recovery.
 
 The existing KINNULL001_Local native USaveGame continues to own the canonical mission phase/host/core-vector save. The progression serializer is not yet a single atomic transaction containing that campaign save. Filesystem replacement and backup recovery are not a universal power-loss durability guarantee.
 
