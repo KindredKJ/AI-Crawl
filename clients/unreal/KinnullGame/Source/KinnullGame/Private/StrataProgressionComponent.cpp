@@ -25,12 +25,22 @@ UStrataCrawlSaveSubsystem* UStrataProgressionComponent::Saved() const
 
 bool UStrataProgressionComponent::TrainAbility(FName AbilityId, float DeltaXP)
 {
+    UStrataCrawlSaveSubsystem* S = Saved();
+    if (!S) return false;
+    const FStrataCrawlMasterSave Previous = S->CurrentState();
+    if (!ApplyTrainingInMemory(AbilityId, DeltaXP)) return false;
+    if (S->SaveMasterState()) return true;
+    S->MutableState() = Previous;
+    return false;
+}
+
+bool UStrataProgressionComponent::ApplyTrainingInMemory(FName AbilityId, float DeltaXP)
+{
     if (AbilityId.IsNone() || !FMath::IsFinite(DeltaXP) ||
         DeltaXP <= 0.f || DeltaXP > 1000000.f) return false;
 
     UStrataCrawlSaveSubsystem* S = Saved();
     if (!S) return false;
-    const FStrataCrawlMasterSave Previous = S->CurrentState();
     FStrataCrawlMasterSave& State = S->MutableState();
     FStrataCrawlAbilityRecord* Node = State.PersistentAbilities.FindByPredicate(
         [AbilityId](const FStrataCrawlAbilityRecord& N)
@@ -53,11 +63,6 @@ bool UStrataProgressionComponent::TrainAbility(FName AbilityId, float DeltaXP)
         Node->TrainingXP -= Threshold;
         ++Node->MasteryLevel;
         Node->BasePowerScalar = FMath::Min(1000.f, Node->BasePowerScalar + 0.15f);
-    }
-    if (!S->SaveMasterState())
-    {
-        State = Previous;
-        return false;
     }
     return true;
 }
