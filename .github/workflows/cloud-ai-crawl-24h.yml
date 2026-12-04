@@ -22,10 +22,10 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - run: node --check scripts/cloud-ai-crawl-stream.mjs
@@ -38,10 +38,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Install browser and Xvfb capture
@@ -64,7 +64,7 @@ jobs:
           ffprobe -v error -show_entries stream=codec_name,width,height -of default=nw=1 /tmp/kindred-cloud-test.flv
       - name: Retain test footage and gameplay receipts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ai-crawl-cloud-gameplay-smoke
           path: |
