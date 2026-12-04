@@ -96,12 +96,15 @@ $versionSeed = if ($UseExistingPackage) {
 } else { $commit }
 $patch = [Convert]::ToUInt32($versionSeed.Substring(0,7),16)
 $version = "0.1.$patch"
+$buildProvenance = if ($UseExistingPackage) {
+    'reused archive: source not independently verified'
+} else { 'current Git commit: Unreal BuildCookRun invoked' }
 $hashManifest = Join-Path $manifestFolder "ai-crawl-shipping-files-$timestamp.json"
 [PSCustomObject]@{
     project = 'AI Crawl / KINNULL'
     runtime = 'Unreal Engine 5.8 Win64 Shipping'
     sourceCommit = $sourceCommit
-    buildProvenance = if ($UseExistingPackage) { 'reused archive: source not independently verified' } else { 'current Git commit: Unreal BuildCookRun invoked' }
+    buildProvenance = $buildProvenance
     createdUtc = (Get-Date).ToUniversalTime().ToString('o')
     packageRoot = $ArchiveDirectory
     files = $files
