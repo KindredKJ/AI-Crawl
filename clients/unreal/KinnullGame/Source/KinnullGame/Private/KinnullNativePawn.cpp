@@ -216,6 +216,9 @@ void AKinnullNativePawn::Tick(float DeltaSeconds)
     }
     if (InputAuthority != EStrataCrawlAuthority::HumanOnly)
     {
+        // Reject stale AI direction if its policy process stalls or disconnects.
+        if (!GetWorld() || GetWorld()->GetTimeSeconds() - LastAIMovementUpdateTime > 0.35f)
+            AIDirectionalInput = FVector2D::ZeroVector;
         const FVector2D Move = AIDirectionalInput.GetClampedToMaxSize(1.f);
         AddMovementInput(FVector::ForwardVector, Move.Y);
         AddMovementInput(FVector::RightVector, Move.X);
@@ -231,8 +234,8 @@ void AKinnullNativePawn::Tick(float DeltaSeconds)
 void AKinnullNativePawn::SetControlAuthority(EStrataCrawlAuthority Mode)
 {
     InputAuthority = Mode;
-    if (Mode == EStrataCrawlAuthority::HumanOnly)
-        AIDirectionalInput = FVector2D::ZeroVector;
+    AIDirectionalInput = FVector2D::ZeroVector;
+    LastAIMovementUpdateTime = -1000.f;
     if (StrataHUD) StrataHUD->UpdateAuthority(Mode);
 }
 
@@ -241,6 +244,7 @@ void AKinnullNativePawn::SubmitAIMovement(FVector2D Input)
     if (InputAuthority == EStrataCrawlAuthority::HumanOnly) return;
     if (!FMath::IsFinite(Input.X) || !FMath::IsFinite(Input.Y)) return;
     AIDirectionalInput = Input.GetClampedToMaxSize(1.f);
+    LastAIMovementUpdateTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1000.f;
 }
 
 void AKinnullNativePawn::SubmitAIAction(FName Action)
