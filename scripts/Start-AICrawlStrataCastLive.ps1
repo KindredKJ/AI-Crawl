@@ -8,6 +8,7 @@ param(
     [Parameter(Mandatory=$true)][string]$SignedManifest,
     [string]$PublicKey = '',
     [string]$KeyId = 'kindred.publisher.local',
+    [string]$AudioDevice = '',
     [ValidateSet('720p30','1080p30')][string]$Quality = '720p30',
     [bool]$RecordLocal = $true,
     [bool]$AutoReconnect = $true
@@ -99,6 +100,9 @@ if ($plaintext -cnotmatch '^[A-Za-z0-9_-]{8,256}$') {
 $scriptArgs = @('--scene','game','--game-title',$windowTitle,
     '--quality',$Quality,'--confirm-live')
 if ($RecordLocal) { $scriptArgs += '--record' }
+if (-not [string]::IsNullOrWhiteSpace($AudioDevice)) {
+    $scriptArgs += @('--audio-device', $AudioDevice)
+}
 $failures = 0
 try {
     [Environment]::SetEnvironmentVariable('YOUTUBE_STREAM_KEY', $plaintext, 'Process')
