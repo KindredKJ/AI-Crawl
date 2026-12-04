@@ -37,6 +37,10 @@ for (const key of ['RiderRelicEmissiveColor', 'StrataSkyHorizonColor',
   assert.ok(cpp.includes(key), 'Missing MPC integration ' + key);
 assert.match(cpp, /WidgetTree->ConstructWidget<UBorder>/);
 assert.match(cpp, /FindComponentByClass<UPostProcessComponent>/);
+assert.match(cpp, /CreateDynamicMaterialInstance/);
+assert.match(cpp, /GenesisPrimePulse/);
+assert.match(cpp, /CrimsonEmissiveIntensity/);
+assert.match(cpp, /PrismaticShiftSpeed/);
 for (const fn of ['SubmitAIMovement', 'SubmitAIAction', 'SetControlAuthority',
   'GrantStrataRelic', 'EquipStrataRelic', 'GetRelicDamageMultiplier',
   'GetRelicCooldownReduction', 'NotifyCombatDamage', 'TryInitializeStrataHUD'])
@@ -77,7 +81,8 @@ for (const key of ['PurchaseSkill1','PurchaseSkill2','PurchaseSkill3',
   'PurchaseSkill4','PurchaseSkill5','PurchaseSkill6','PatrolToggle','PatrolClaim'])
   assert.ok(input.includes('ActionName="' + key + '"') &&
     pawn.includes('TEXT("' + key + '")'), 'Missing game control ' + key);
-assert.match(pawn, /PersistentAbilityProgression->TrainAbility/);
+assert.match(pawn, /PersistentAbilityProgression->ApplyTrainingInMemory/);
+assert.match(abilityCpp, /bool UStrataProgressionComponent::ApplyTrainingInMemory/);
 assert.match(pawn, /SKILL_ENTROPY_HARVEST/);
 assert.match(pawn, /SKILL_SYMBIOTE_SYNC/);
 assert.match(pawn, /SKILL_DESPERATION_EDGE/);
