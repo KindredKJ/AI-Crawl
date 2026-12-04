@@ -9,6 +9,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/PointLight.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
@@ -620,6 +621,38 @@ void AKinnullNativeGameMode::StartCombatWave(int32 Wave)
     }
     else Notice(TEXT("ARMED PATROL ENGAGED. LMB or gamepad trigger attacks. Shift dodges."),FColor::Yellow);
 }
+void AKinnullNativeGameMode::ApplySectorAtmosphere(int32 Sector)
+{
+    if (!GetWorld()) return;
+    // Five distinct rendered lighting identities within the existing arena.
+    // Finished, separately authored maps are still an art/release task.
+    const FLinearColor Tints[5] = {
+        FLinearColor(0.04f, 0.75f, 1.00f),
+        FLinearColor(0.25f, 0.55f, 1.00f),
+        FLinearColor(0.50f, 0.18f, 0.95f),
+        FLinearColor(1.00f, 0.25f, 0.12f),
+        FLinearColor(0.98f, 0.04f, 0.35f)
+    };
+    const int32 Index = FMath::Clamp(Sector, 1, 5) - 1;
+    for (TActorIterator<APointLight> It(GetWorld()); It; ++It)
+    {
+        APointLight* Light = *It;
+        if (IsValid(Light) && Light->PointLightComponent)
+        {
+            Light->PointLightComponent->SetLightColor(Tints[Index]);
+            Light->PointLightComponent->SetIntensity(6500.f + 1300.f * Index);
+        }
+    }
+    for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+    {
+        ADirectionalLight* Light = *It;
+        if (IsValid(Light) && Light->GetLightComponent())
+            Light->GetLightComponent()->SetLightColor(
+                FMath::Lerp(FLinearColor(0.18f, 0.40f, 0.62f),
+                    Tints[Index], 0.45f));
+    }
+}
+
 void AKinnullNativeGameMode::SpawnSectorEncounter()
 {
     if (!CampaignDirector || CampaignDirector->IsCampaignComplete() ||
@@ -627,6 +660,7 @@ void AKinnullNativeGameMode::SpawnSectorEncounter()
 
     const int32 Sector = FMath::Clamp(CampaignDirector->GetCurrentSector(), 1, 5);
     const bool bGuardian = CampaignDirector->IsBossReady();
+    ApplySectorAtmosphere(Sector);
     const TArray<FIntPoint> Points = bGuardian
         ? TArray<FIntPoint>{ FIntPoint(9, 6) }
         : TArray<FIntPoint>{
