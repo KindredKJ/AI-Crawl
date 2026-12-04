@@ -30,6 +30,9 @@ bool UStrataCrawlSaveSubsystem::Validate(const FStrataCrawlMasterSave& Value)
         Value.UnlockedSkillNodes.Num() > 10000 ||
         Value.UnlockedInventory.Num() > 10000 ||
         Value.DiscoveredLoreIds.Num() > 10000 ||
+        Value.PersistentAbilities.Num() > 128 ||
+        !FMath::IsFinite(Value.EnvironmentResistance) ||
+        Value.EnvironmentResistance < 0.f || Value.EnvironmentResistance > 1.f ||
         Value.CampaignSector < 1 || Value.CampaignSector > 5 ||
         Value.SectorEliminations < 0 || Value.SectorEliminations > 100000 ||
         Value.Scrap < 0 || Value.Scrap > 100000000 ||
@@ -53,6 +56,18 @@ bool UStrataCrawlSaveSubsystem::Validate(const FStrataCrawlMasterSave& Value)
             !FMath::IsFinite(Gear.CooldownReduction) ||
             Gear.CooldownReduction < 0.0f || Gear.CooldownReduction > 1.0f)
             return false;
+    }
+    TSet<FName> SeenAbilities;
+    for (const FStrataCrawlAbilityRecord& Ability : Value.PersistentAbilities)
+    {
+        if (Ability.AbilityId.IsNone() || SeenAbilities.Contains(Ability.AbilityId) ||
+            Ability.MasteryLevel < 1 || Ability.MasteryLevel > 100 ||
+            !FMath::IsFinite(Ability.TrainingXP) ||
+            Ability.TrainingXP < 0.f || Ability.TrainingXP > 10000000.f ||
+            !FMath::IsFinite(Ability.BasePowerScalar) ||
+            Ability.BasePowerScalar < 0.f || Ability.BasePowerScalar > 1000.f)
+            return false;
+        SeenAbilities.Add(Ability.AbilityId);
     }
     if (!Value.EquippedItemId.IsNone() &&
         !Value.UnlockedInventory.ContainsByPredicate(
