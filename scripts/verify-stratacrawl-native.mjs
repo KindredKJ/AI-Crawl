@@ -89,6 +89,14 @@ assert.match(pawn, /SKILL_DESPERATION_EDGE/);
 assert.match(pawn, /SKILL_GENESIS_AVATAR/);
 assert.match(pawn, /SKILL_SW08_SYNTHESIS/);
 assert.match(pawn, /SKILL_OVERCLOCK_CAP/);
+assert.match(pawn, /NativeTacticalDecision\(\)/);
+assert.match(pawn, /TActorIterator<AKinnullCombatEnemy>/);
+assert.match(pawn, /NextNativeTacticalDecisionTime = Now \+ 0\.25f/);
+assert.match(pawn, /CycleControlAuthority\(\)/);
+assert.match(pawn, /LastExternalAIMovementTime/);
+assert.ok(input.includes('ActionName="ToggleCoPilot"'));
+assert.ok(input.includes('Key=F8'));
+assert.ok(input.includes('Key=Gamepad_Special_Left'));
 const releaseScript = readFileSync('scripts/Release-AICrawlStrataCast.ps1', 'utf8');
 for (const step of ['Build-KinnullNative.ps1','Sign-KinnullForStrataCast.ps1',
  'Configuration Shipping','Get-FileHash','signed = $false','signedManifest'])
