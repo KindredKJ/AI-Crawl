@@ -51,6 +51,7 @@ struct KINNULLGAME_API FStrataCrawlMasterSave
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FName> LiberatedSectors;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FName> UnlockedSkillNodes;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FStrataCrawlGear> UnlockedInventory;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName EquippedItemId = NAME_None;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FName> DiscoveredLoreIds;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bHasSavedWorldLocation = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FVector LastSafeWorldLocation = FVector::ZeroVector;
