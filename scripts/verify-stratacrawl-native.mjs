@@ -97,9 +97,31 @@ assert.match(pawn, /LastExternalAIMovementTime/);
 assert.ok(input.includes('ActionName="ToggleCoPilot"'));
 assert.ok(input.includes('Key=F8'));
 assert.ok(input.includes('Key=Gamepad_Special_Left'));
+const enemy = source('Source/KinnullGame/Private/KinnullCombatEnemy.cpp');
+const enemyH = source('Source/KinnullGame/Public/KinnullCombatEnemy.h');
+for (const title of ['The Foundry Warden', 'The Cryo Custodian',
+  'The Neural Overseer', 'The Entropy Devourer', 'The KINNULL Core Sovereign'])
+  assert.ok(enemy.includes(title), 'Missing distinct native guardian: ' + title);
+assert.match(enemy, /BossPhase = NewPhase/);
+assert.match(enemy, /HealthFraction\(\) <= 0\.30f/);
+assert.match(enemy, /BurstTimer = BossPhase == 3/);
+assert.match(enemyH, /int32 GetBossPhase\(\) const/);
+assert.match(mode, /StrataHUD->UpdateCampaign\(/);
+assert.match(mode, /BossName = Enemy->GetBossName\(\)/);
+assert.match(cpp, /void UStrataCrawlHUDWidget::UpdateCampaign\(/);
+for (const text of ['Txt_CampaignSector', 'Txt_ScrapBalance', 'Txt_GuardianStatus'])
+  assert.ok(cpp.includes(text), 'Missing native HUD element ' + text);
+const streamScript = readFileSync('scripts/Start-AICrawlStrataCastLive.ps1','utf8');
+for (const text of ['stratacast-native-game.mjs','youtube-live.mjs',
+  'verify --root', 'Start-Process -FilePath', '--record', '--confirm-live',
+  'AutoReconnect', 'SignedManifest', 'YOUTUBE_STREAM_KEY'])
+  assert.ok(streamScript.includes(text), 'Missing verified native live path: '+text);
+assert.ok(!streamScript.includes('live:arc:termux'),
+  'Native game must never launch the ARC puzzle stream');
+assert.match(streamScript, /while \(Get-Process -Id \$game.Id/);
 const releaseScript = readFileSync('scripts/Release-AICrawlStrataCast.ps1', 'utf8');
 for (const step of ['Build-KinnullNative.ps1','Sign-KinnullForStrataCast.ps1',
  'Configuration Shipping','Get-FileHash','signed = $false','signedManifest'])
  assert.ok(releaseScript.includes(step), 'Missing signed UE shipping release step '+step);
-console.log('STRATACRAWL_NATIVE_SOURCE_CONTRACT_PASS: real KinnullGame integration, UMG, five rarities, postprocess, AI authority, save+backup, boss reward');
+console.log('STRATACRAWL_NATIVE_SOURCE_CONTRACT_PASS: KINNULL five-sector, five-phase guardian variants, gameplay HUD, signed-native YouTube archive and source contracts');
 console.log('NOTE: this does not prove Unreal 5.8 compilation, gameplay FPS, or signed packaging.');
