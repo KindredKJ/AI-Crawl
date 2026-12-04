@@ -110,14 +110,40 @@ $signArgs = @{
 }
 if (-not [string]::IsNullOrWhiteSpace($PrivateKey)) { $signArgs.PrivateKey = $PrivateKey }
 if (-not [string]::IsNullOrWhiteSpace($PublicKey)) { $signArgs.PublicKey = $PublicKey }
-if ($Launch) { $signArgs.Launch = $true }
 & $signer @signArgs
 if (-not $? -or -not (Test-Path -LiteralPath $signedManifest -PathType Leaf)) {
     throw 'StrataCast signing or signature verification failed; unsigned package must not be published.'
 }
 Write-Host "SIGNED + VERIFIED StrataCast native bundle: $signedManifest" -ForegroundColor Green
 Write-Host "Source commit: $commit; files: $($files.Count); Win64 executable(s): $($exe.Count)"
+
+# Install verified files into the actual StrataCast native game library,
+# not just leave an archive on the build workstation.
+$consoleCli = Join-Path $StrataCastRoot 'scripts\stratacast-native-game.mjs'
+$installLibrary = Join-Path $StrataCastRoot '.stratacast\native-installed'
+$trustedKey = if ([string]::IsNullOrWhiteSpace($PublicKey)) {
+    Join-Path $StrataCastRoot '.stratacast\owner-keys\publisher-public.pem'
+} else { $PublicKey }
+$installedJson = & node $consoleCli install --root $ArchiveDirectory --manifest $signedManifest --key-id $KeyId --public $trustedKey --library $installLibrary
+if ($LASTEXITCODE -ne 0) {
+    throw 'Signature-verified native console installation failed.'
+}
+$installed = $installedJson | ConvertFrom-Json
+if (-not $installed.installed -or
+    -not (Test-Path -LiteralPath $installed.packageRoot -PathType Container) -or
+    -not (Test-Path -LiteralPath $installed.manifestPath -PathType Leaf)) {
+    throw 'Console installer did not return a verified installed package.'
+}
+Write-Host "INSTALLED AI Crawl in StrataCast console library: $($installed.packageRoot)" -ForegroundColor Green
+
 Write-Host 'Actual 15-minute playthrough, controller testing, FPS profiling and distribution acceptance remain independent release requirements.'
+if ($Launch) {
+    $result = & node $consoleCli launch --root $installed.packageRoot --manifest $installed.manifestPath --key-id $KeyId --public $trustedKey
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Installed signed game process failed.'
+    }
+    Write-Host $result
+}
 if ($StartLive) {
     $liveLauncher = Join-Path $repo 'scripts\Start-AICrawlStrataCastLive.ps1'
     if (-not (Test-Path -LiteralPath $liveLauncher -PathType Leaf)) {
@@ -125,8 +151,8 @@ if ($StartLive) {
     }
     $liveArgs = @{
         StrataCastRoot = $StrataCastRoot
-        PackageRoot = $ArchiveDirectory
-        SignedManifest = $signedManifest
+        PackageRoot = $installed.packageRoot
+        SignedManifest = $installed.manifestPath
         KeyId = $KeyId
         Quality = $StreamQuality
     }
