@@ -56,6 +56,7 @@ public:
 
     void DisplayHost(bool bHasBody, bool bSecurity);
 private:
+    void TryInitializeStrataHUD();
     void Forward(float Axis);
     void Right(float Axis);
     void Interact();
