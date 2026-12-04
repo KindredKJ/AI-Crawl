@@ -38,6 +38,8 @@ public:
     FString GetNativeStatus() const;
     FString GetNativeNotice() const { return LastNotice; }
     float GetNativeIntegrity() const { return Integrity(); }
+    int32 GetNativeHull() const { return State ? State->Hull : 5; }
+    AStrataCrawlProgressionDirector* GetCampaignDirector() const { return CampaignDirector; }
 
 private:
     UPROPERTY(Transient) TObjectPtr<UKinnullNativeSaveGame> State;
