@@ -20,7 +20,7 @@ for (const symbol of ['UStrataCrawlSaveSubsystem', 'UStrataCrawlVisualComponent'
   'EStrataCrawlAuthority', 'EStrataCrawlRarity'])
   assert.ok(h.includes(symbol), 'Missing native contract ' + symbol);
 for (const key of ['RiderLevel', 'CurrentXP', 'ReclaimedKINNULLShards',
-  'LiberatedSectors', 'UnlockedSkillNodes', 'UnlockedInventory',
+  'LiberatedSectors', 'UnlockedSkillNodes', 'UnlockedInventory', 'EquippedItemId',
   'DiscoveredLoreIds', 'LastSafeWorldLocation'])
   assert.ok(h.includes(key), 'Missing save payload field ' + key);
 for (const fn of ['SaveMasterState', 'LoadMasterState', 'SetOverclock',
@@ -38,7 +38,8 @@ for (const key of ['RiderRelicEmissiveColor', 'StrataSkyHorizonColor',
 assert.match(cpp, /WidgetTree->ConstructWidget<UBorder>/);
 assert.match(cpp, /FindComponentByClass<UPostProcessComponent>/);
 for (const fn of ['SubmitAIMovement', 'SubmitAIAction', 'SetControlAuthority',
-  'GrantStrataRelic', 'NotifyCombatDamage', 'TryInitializeStrataHUD'])
+  'GrantStrataRelic', 'EquipStrataRelic', 'GetRelicDamageMultiplier',
+  'GetRelicCooldownReduction', 'NotifyCombatDamage', 'TryInitializeStrataHUD'])
   assert.ok(pawn.includes('::' + fn + '('), 'Missing wired pawn function ' + fn);
 assert.match(pawn, /InputAuthority == EStrataCrawlAuthority::AIAutonomous/);
 assert.match(pawn, /CreateDefaultSubobject<UPostProcessComponent>/);
@@ -46,6 +47,8 @@ assert.match(pawn, /CreateWidget<UStrataCrawlHUDWidget>/);
 assert.match(mode, /Target->IsBoss\(\) && Target->IsDefeated\(\)/);
 assert.match(mode, /Player->NotifyCombatDamage\(Applied\)/);
 assert.match(mode, /Player->GrantStrataRelic\(Prime\)/);
+assert.match(mode, /Player->GetRelicDamageMultiplier\(\)/);
+assert.match(mode, /Player->GetRelicCooldownReduction\(\)/);
 for (const fragment of ['StrataProgressionAndLoot.h', 'StrataChronicleSubsystem.h',
   'StrataDualInputRouter.h', 'AICRAWL_API'])
   assert.ok(!h.includes(fragment) && !cpp.includes(fragment), 'Missing class dependency still referenced: ' + fragment);
