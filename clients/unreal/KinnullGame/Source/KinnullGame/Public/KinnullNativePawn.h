@@ -76,6 +76,17 @@ private:
     void NewRun();
     void Fire();
     void Dodge();
+    void PurchaseSkill(int32 Index);
+    void PurchaseSkill1();
+    void PurchaseSkill2();
+    void PurchaseSkill3();
+    void PurchaseSkill4();
+    void PurchaseSkill5();
+    void PurchaseSkill6();
+    void ToggleOfflinePatrol();
+    void ClaimOfflinePatrol();
+    bool HasNativeSkill(FName Id) const;
+
     FVector2D AIDirectionalInput = FVector2D::ZeroVector;
     float LastAIMovementUpdateTime = -1000.f;
     bool bDispatchingAI = false;
