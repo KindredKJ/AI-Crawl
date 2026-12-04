@@ -536,6 +536,29 @@ void AKinnullNativeGameMode::Tick(float DeltaSeconds)
     if (HudTimer >= 0.25f)
     {
         HudTimer = 0.f;
+        if (CampaignDirector && State->Phase == EKinnullPhase::Complete &&
+            Player->StrataHUD)
+        {
+            FString BossName;
+            int32 BossPhase = 1;
+            float BossHealth = 0.f;
+            for (const AKinnullCombatEnemy* Enemy : CombatEnemies)
+            {
+                if (IsValid(Enemy) && Enemy->IsBoss() && !Enemy->IsDefeated())
+                {
+                    BossName = Enemy->GetBossName();
+                    BossPhase = Enemy->GetBossPhase();
+                    BossHealth = Enemy->HealthFraction();
+                    break;
+                }
+            }
+            Player->StrataHUD->UpdateCampaign(
+                CampaignDirector->GetCurrentSector(),
+                CampaignDirector->GetSectorEliminations(),
+                CampaignDirector->GetSectorGoal(),
+                CampaignDirector->GetScrap(), BossName, BossPhase,
+                BossHealth, CampaignDirector->IsCampaignComplete());
+        }
         if (GEngine)
         {
             const FString Status = FString::Printf(TEXT(
@@ -642,6 +665,16 @@ void AKinnullNativeGameMode::SpawnSectorEncounter()
             bGuardian ? TEXT("SECTOR %d: GUARDIAN CHALLENGE")
                       : TEXT("SECTOR %d: HOSTILE COMBAT PATROL"),
             Sector), bGuardian ? FColor::Red : FColor::Cyan);
+        if (bGuardian)
+        {
+            for (const AKinnullCombatEnemy* Enemy : CombatEnemies)
+                if (IsValid(Enemy) && Enemy->IsBoss() && !Enemy->IsDefeated())
+                {
+                    Notice(FString::Printf(TEXT("GUARDIAN: %s - SECTOR %d"),
+                        *Enemy->GetBossName(), Sector), FColor::Red);
+                    break;
+                }
+        }
     }
 }
 
