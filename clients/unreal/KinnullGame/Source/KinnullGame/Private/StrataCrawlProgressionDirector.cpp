@@ -100,6 +100,12 @@ int32 AStrataCrawlProgressionDirector::GetSectorEliminations() const
     return S ? S->CurrentState().SectorEliminations : 0;
 }
 
+int32 AStrataCrawlProgressionDirector::GetScrap() const
+{
+    const UStrataCrawlSaveSubsystem* S = Saved();
+    return S ? S->CurrentState().Scrap : 0;
+}
+
 int32 AStrataCrawlProgressionDirector::GetSectorGoal() const
 {
     const int32 Index = GetCurrentSector() - 1;
