@@ -346,7 +346,7 @@ bool AKinnullNativePawn::EquipStrataRelic(FName ItemId)
 
 float AKinnullNativePawn::GetRelicDamageMultiplier() const
 {
-    const UGameInstance* GI = GetGameInstance();
+    UGameInstance* GI = GetGameInstance();
     if (!GI) return 1.f;
     const UStrataCrawlSaveSubsystem* Saves = GI->GetSubsystem<UStrataCrawlSaveSubsystem>();
     if (!Saves) return 1.f;
@@ -359,7 +359,7 @@ float AKinnullNativePawn::GetRelicDamageMultiplier() const
 
 float AKinnullNativePawn::GetRelicCooldownReduction() const
 {
-    const UGameInstance* GI = GetGameInstance();
+    UGameInstance* GI = GetGameInstance();
     if (!GI) return 0.f;
     const UStrataCrawlSaveSubsystem* Saves = GI->GetSubsystem<UStrataCrawlSaveSubsystem>();
     if (!Saves) return 0.f;
