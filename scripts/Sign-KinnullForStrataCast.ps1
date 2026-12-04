@@ -31,9 +31,13 @@ if(-not (Test-Path -LiteralPath $PrivateKey) -or -not (Test-Path -LiteralPath $P
   throw "Publisher keys are absent. Generate local keys using the StrataCast console keygen command."
 }
 if([string]::IsNullOrWhiteSpace($ExeRelative)){
-  $found = @(Get-ChildItem $PackageRoot -Recurse -File -Filter "*.exe" |
-    Where-Object {$_.Name -match "Kinnull"})
-  if($found.Count -ne 1){throw "Expected exactly one Kinnull exe, found $($found.Count). Supply -ExeRelative."}
+  # Unreal archives can contain a root launcher and nested Win64 helper exe.
+  # Prefer the shortest packaged KinnullGame.exe path, as the native launcher does.
+  $found = @(Get-ChildItem -LiteralPath $PackageRoot -Recurse -File -Filter 'KinnullGame.exe' |
+    Sort-Object @{ Expression = { $_.FullName.Length } }, FullName)
+  if($found.Count -eq 0){
+    throw "Native KinnullGame.exe was not found in the package. Build it before signing."
+  }
   $ExeRelative = [System.IO.Path]::GetRelativePath($PackageRoot,$found[0].FullName).Replace('\','/')
 }
 if($ExeRelative.StartsWith("/") -or $ExeRelative.Contains("..") -or $ExeRelative.Contains(":")){
