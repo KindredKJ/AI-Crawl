@@ -2,6 +2,7 @@
 #include "KinnullNativeGameMode.h"
 #include "KinnullProceduralRig.h"
 #include "StrataCrawlSystems.h"
+#include "StrataProgressionComponent.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/PostProcessComponent.h"
 #include "Engine/GameInstance.h"
@@ -46,6 +47,7 @@ AKinnullNativePawn::AKinnullNativePawn()
     AnimatedRig->SetupAttachment(Capsule);
 
     StrataVisuals = CreateDefaultSubobject<UStrataCrawlVisualComponent>(TEXT("StrataVisualPresentation"));
+    PersistentAbilityProgression = CreateDefaultSubobject<UStrataProgressionComponent>(TEXT("PersistentAbilityProgression"));
     StrataPostProcess = CreateDefaultSubobject<UPostProcessComponent>(TEXT("StrataPostProcess"));
     StrataPostProcess->SetupAttachment(Capsule);
     StrataPostProcess->bUnbound = true;
@@ -269,6 +271,8 @@ void AKinnullNativePawn::NotifyCombatDamage(float AppliedDamage)
     const float Now = GetWorld()->GetTimeSeconds();
     ComboChain = Now - PreviousHitTime <= 2.5f ? FMath::Min(100, ComboChain + 1) : 1;
     PreviousHitTime = Now;
+    if (PersistentAbilityProgression)
+        PersistentAbilityProgression->TrainAbility(FName(TEXT("KINNULL_STRIKE")), AppliedDamage * 0.4f);
     const float Multiplier = FMath::Min(10.f, 1.f + 0.15f * ComboChain);
 
     if (StrataVisuals) StrataVisuals->SetOverclock(Multiplier, false);
