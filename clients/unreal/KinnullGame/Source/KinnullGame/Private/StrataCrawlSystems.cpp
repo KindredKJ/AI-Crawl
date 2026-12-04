@@ -334,6 +334,9 @@ void UStrataCrawlHUDWidget::NativeConstruct()
     LevelLabel = AddLine(TEXT("Txt_RiderLevelAndXP"), TEXT("RIDER LEVEL 1"));
     AuthorityLabel = AddLine(TEXT("Txt_ControlAuthorityMode"), TEXT("INPUT: HUMAN"));
     EntropyLabel = AddLine(TEXT("Txt_EntropyHeatStars"), TEXT("ENTROPY HEAT: -----"));
+    CampaignLabel = AddLine(TEXT("Txt_CampaignSector"), TEXT("SECTOR 1/5 - AWAKENING"));
+    ScrapLabel = AddLine(TEXT("Txt_ScrapBalance"), TEXT("SCRAP: 0  |  1-6 SKILLS"));
+    GuardianLabel = AddLine(TEXT("Txt_GuardianStatus"), TEXT("GUARDIAN: NOT ENGAGED"));
     LootLabel = AddLine(TEXT("Txt_LootBannerTitle"), TEXT(""));
     LootLabel->SetVisibility(ESlateVisibility::Collapsed);
     SkillLabel = AddLine(TEXT("Txt_SkillNodeAlert"), TEXT(""));
@@ -428,6 +431,40 @@ void UStrataCrawlHUDWidget::UpdateAuthority(EStrataCrawlAuthority Mode)
         : Mode == EStrataCrawlAuthority::HybridCoPilot
         ? TEXT("INPUT: HUMAN + AI COPILOT") : TEXT("INPUT: HUMAN");
     AuthorityLabel->SetText(FText::FromString(Name));
+}
+
+void UStrataCrawlHUDWidget::UpdateCampaign(
+    int32 Sector, int32 Eliminations, int32 Goal, int32 ScrapBalance,
+    const FString& GuardianName, int32 GuardianPhase,
+    float GuardianHealthFraction, bool bComplete)
+{
+    if (CampaignLabel)
+    {
+        const FString Line = bComplete
+            ? TEXT("KINNULL CAMPAIGN: ALL FIVE SECTORS CLEARED")
+            : FString::Printf(TEXT("SECTOR %d/5  |  ELIMINATIONS %d/%d"),
+                FMath::Clamp(Sector, 1, 5),
+                FMath::Max(0, Eliminations), FMath::Max(1, Goal));
+        CampaignLabel->SetText(FText::FromString(Line));
+    }
+    if (ScrapLabel)
+        ScrapLabel->SetText(FText::FromString(FString::Printf(
+            TEXT("SCRAP %d  |  SKILLS: KEYS 1-6  |  PATROL: P / O"),
+            FMath::Max(0, ScrapBalance))));
+    if (GuardianLabel)
+    {
+        const FString Line = GuardianName.IsEmpty()
+            ? TEXT("GUARDIAN: CLEAR HOSTILES TO SUMMON")
+            : FString::Printf(TEXT("%s - PHASE %d - HEALTH %.0f%%"),
+                *GuardianName, FMath::Clamp(GuardianPhase, 1, 3),
+                FMath::Clamp(GuardianHealthFraction, 0.f, 1.f) * 100.f);
+        GuardianLabel->SetText(FText::FromString(Line));
+        GuardianLabel->SetColorAndOpacity(FSlateColor(
+            GuardianName.IsEmpty() ? FLinearColor(.5f, .8f, 1.f)
+                : UStrataCrawlVisualComponent::RarityColor(
+                    EStrataCrawlRarity::Genesis,
+                    GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f)));
+    }
 }
 
 void UStrataCrawlHUDWidget::UpdateEntropyHeat(int32 HeatLevel)
