@@ -119,9 +119,16 @@ for (const text of ['stratacast-native-game.mjs','youtube-live.mjs',
 assert.ok(!streamScript.includes('live:arc:termux'),
   'Native game must never launch the ARC puzzle stream');
 assert.match(streamScript, /while \(Get-Process -Id \$game.Id/);
+const signingScript = readFileSync('scripts/Sign-KinnullForStrataCast.ps1','utf8');
+assert.match(signingScript, /GameVersion/);
+assert.match(signingScript, /Sort-Object/);
+assert.match(mode, /void AKinnullNativeGameMode::ApplySectorAtmosphere\(/);
+assert.match(mode, /ApplySectorAtmosphere\(Sector\)/);
 const releaseScript = readFileSync('scripts/Release-AICrawlStrataCast.ps1', 'utf8');
 for (const step of ['Build-KinnullNative.ps1','Sign-KinnullForStrataCast.ps1',
- 'Configuration Shipping','Get-FileHash','signed = $false','signedManifest'])
+ 'Configuration Shipping','Get-FileHash','signed = $false','signedManifest',
+ 'install --root', 'Start-AICrawlStrataCastLive.ps1', 'GameVersion = $version',
+ 'installed.packageRoot', 'installed.manifestPath'])
  assert.ok(releaseScript.includes(step), 'Missing signed UE shipping release step '+step);
 console.log('STRATACRAWL_NATIVE_SOURCE_CONTRACT_PASS: KINNULL five-sector, five-phase guardian variants, gameplay HUD, signed-native YouTube archive and source contracts');
 console.log('NOTE: this does not prove Unreal 5.8 compilation, gameplay FPS, or signed packaging.');
