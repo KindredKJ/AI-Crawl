@@ -225,12 +225,12 @@ void AKinnullNativePawn::SubmitAIAction(FName Action)
     if (InputAuthority == EStrataCrawlAuthority::HumanOnly) return;
     // Legal command vocabulary is explicit; no arbitrary function dispatch.
     bDispatchingAI = true;
-    if (Action == TEXT("Interact")) Interact();
-    else if (Action == TEXT("Predict")) Predict();
-    else if (Action == TEXT("ToggleDepth")) ToggleDepth();
-    else if (Action == TEXT("Fire")) Fire();
-    else if (Action == TEXT("Dodge")) Dodge();
-    else if (Action == TEXT("NewRun")) NewRun();
+    if (Action == FName(TEXT("Interact"))) Interact();
+    else if (Action == FName(TEXT("Predict"))) Predict();
+    else if (Action == FName(TEXT("ToggleDepth"))) ToggleDepth();
+    else if (Action == FName(TEXT("Fire"))) Fire();
+    else if (Action == FName(TEXT("Dodge"))) Dodge();
+    else if (Action == FName(TEXT("NewRun"))) NewRun();
     bDispatchingAI = false;
 }
 
@@ -290,8 +290,8 @@ void AKinnullNativePawn::GrantStrataRelic(const FStrataCrawlGear& Relic)
     if (Relic.Rarity == EStrataCrawlRarity::Genesis)
     {
         ++P.ReclaimedKINNULLShards;
-        P.LiberatedSectors.AddUnique(TEXT("KINNULL_FIREWALL_SECTOR"));
-        P.DiscoveredLoreIds.AddUnique(TEXT("KINNULL_FIREWALL_GUARDIAN"));
+        P.LiberatedSectors.AddUnique(FName(TEXT("KINNULL_FIREWALL_SECTOR")));
+        P.DiscoveredLoreIds.AddUnique(FName(TEXT("KINNULL_FIREWALL_GUARDIAN")));
     }
     P.LastSafeWorldLocation = GetActorLocation();
     P.bHasSavedWorldLocation = true;
