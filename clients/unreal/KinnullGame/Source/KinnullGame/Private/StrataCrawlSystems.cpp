@@ -12,6 +12,8 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
 
 FString UStrataCrawlSaveSubsystem::SavePath() const
 {
