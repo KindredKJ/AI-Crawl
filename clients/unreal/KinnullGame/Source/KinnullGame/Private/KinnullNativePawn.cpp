@@ -3,6 +3,8 @@
 #include "KinnullProceduralRig.h"
 #include "StrataCrawlSystems.h"
 #include "StrataProgressionComponent.h"
+#include "StrataCrawlProgressionDirector.h"
+#include "Engine/Engine.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/PostProcessComponent.h"
 #include "Engine/GameInstance.h"
@@ -112,6 +114,14 @@ void AKinnullNativePawn::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("NewRun"), IE_Pressed, this, &AKinnullNativePawn::NewRun);
     Input->BindAction(TEXT("Fire"), IE_Pressed, this, &AKinnullNativePawn::Fire);
     Input->BindAction(TEXT("Dodge"), IE_Pressed, this, &AKinnullNativePawn::Dodge);
+    Input->BindAction(TEXT("PurchaseSkill1"), IE_Pressed, this, &AKinnullNativePawn::PurchaseSkill1);
+    Input->BindAction(TEXT("PurchaseSkill2"), IE_Pressed, this, &AKinnullNativePawn::PurchaseSkill2);
+    Input->BindAction(TEXT("PurchaseSkill3"), IE_Pressed, this, &AKinnullNativePawn::PurchaseSkill3);
+    Input->BindAction(TEXT("PurchaseSkill4"), IE_Pressed, this, &AKinnullNativePawn::PurchaseSkill4);
+    Input->BindAction(TEXT("PurchaseSkill5"), IE_Pressed, this, &AKinnullNativePawn::PurchaseSkill5);
+    Input->BindAction(TEXT("PurchaseSkill6"), IE_Pressed, this, &AKinnullNativePawn::PurchaseSkill6);
+    Input->BindAction(TEXT("PatrolToggle"), IE_Pressed, this, &AKinnullNativePawn::ToggleOfflinePatrol);
+    Input->BindAction(TEXT("PatrolClaim"), IE_Pressed, this, &AKinnullNativePawn::ClaimOfflinePatrol);
 }
 
 void AKinnullNativePawn::Forward(float Axis)
@@ -219,7 +229,8 @@ void AKinnullNativePawn::Tick(float DeltaSeconds)
     if (InputAuthority != EStrataCrawlAuthority::HumanOnly)
     {
         // Reject stale AI direction if its policy process stalls or disconnects.
-        if (!GetWorld() || GetWorld()->GetTimeSeconds() - LastAIMovementUpdateTime > 0.35f)
+        const float MaxAIMovementAge = HasNativeSkill(FName(TEXT("SKILL_SYMBIOTE_SYNC"))) ? 0.70f : 0.35f;
+        if (!GetWorld() || GetWorld()->GetTimeSeconds() - LastAIMovementUpdateTime > MaxAIMovementAge)
             AIDirectionalInput = FVector2D::ZeroVector;
         const FVector2D Move = AIDirectionalInput.GetClampedToMaxSize(1.f);
         AddMovementInput(FVector::ForwardVector, Move.Y);
@@ -273,7 +284,8 @@ void AKinnullNativePawn::NotifyCombatDamage(float AppliedDamage)
     PreviousHitTime = Now;
     if (PersistentAbilityProgression)
         PersistentAbilityProgression->TrainAbility(FName(TEXT("KINNULL_STRIKE")), AppliedDamage * 0.4f);
-    const float Multiplier = FMath::Min(10.f, 1.f + 0.15f * ComboChain);
+    const float Cap = HasNativeSkill(FName(TEXT("SKILL_OVERCLOCK_CAP"))) ? 7.5f : 5.0f;
+    const float Multiplier = FMath::Min(Cap, 1.f + 0.15f * ComboChain);
 
     if (StrataVisuals) StrataVisuals->SetOverclock(Multiplier, false);
     if (StrataHUD)
@@ -295,6 +307,8 @@ void AKinnullNativePawn::NotifyCombatDamage(float AppliedDamage)
                 P.CurrentXP -= static_cast<float>(P.RiderLevel) * 100.f;
                 ++P.RiderLevel;
             }
+            if (P.UnlockedSkillNodes.Contains(FName(TEXT("SKILL_ENTROPY_HARVEST"))))
+                P.Scrap = FMath::Min(100000000, P.Scrap + 2);
             P.LastSafeWorldLocation = GetActorLocation();
             P.bHasSavedWorldLocation = true;
             if (!Saves->SaveMasterState())
@@ -372,8 +386,21 @@ float AKinnullNativePawn::GetRelicDamageMultiplier() const
     const FStrataCrawlMasterSave& P = Saves->CurrentState();
     const FStrataCrawlGear* Gear = P.UnlockedInventory.FindByPredicate(
         [&P](const FStrataCrawlGear& G) { return G.ItemId == P.EquippedItemId; });
-    return Gear && P.RiderLevel >= Gear->RequiredRiderLevel
+    float Multiplier = Gear && P.RiderLevel >= Gear->RequiredRiderLevel
         ? FMath::Clamp(Gear->DamageMultiplier, 0.f, 1000.f) : 1.f;
+    if (P.UnlockedSkillNodes.Contains(FName(TEXT("SKILL_SW08_SYNTHESIS"))) &&
+        InputAuthority != EStrataCrawlAuthority::HumanOnly)
+        Multiplier *= 1.35f;
+    if (P.UnlockedSkillNodes.Contains(FName(TEXT("SKILL_GENESIS_AVATAR"))) &&
+        Gear && Gear->Rarity == EStrataCrawlRarity::Genesis)
+        Multiplier *= 1.60f;
+    if (P.UnlockedSkillNodes.Contains(FName(TEXT("SKILL_DESPERATION_EDGE"))))
+    {
+        const AKinnullNativeGameMode* GM = GetWorld() ?
+            GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>() : nullptr;
+        if (GM && GM->GetNativeHull() <= 1) Multiplier *= 1.40f;
+    }
+    return FMath::Clamp(Multiplier, 0.f, 1000.f);
 }
 
 float AKinnullNativePawn::GetRelicCooldownReduction() const
@@ -387,4 +414,70 @@ float AKinnullNativePawn::GetRelicCooldownReduction() const
         [&P](const FStrataCrawlGear& G) { return G.ItemId == P.EquippedItemId; });
     return Gear && P.RiderLevel >= Gear->RequiredRiderLevel
         ? FMath::Clamp(Gear->CooldownReduction, 0.f, 0.9f) : 0.f;
+}
+
+
+bool AKinnullNativePawn::HasNativeSkill(FName Id) const
+{
+    UGameInstance* GI = GetGameInstance();
+    if (!GI) return false;
+    const UStrataCrawlSaveSubsystem* S = GI->GetSubsystem<UStrataCrawlSaveSubsystem>();
+    return S && S->CurrentState().UnlockedSkillNodes.Contains(Id);
+}
+
+void AKinnullNativePawn::PurchaseSkill(int32 Index)
+{
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous) return;
+    AKinnullNativeGameMode* GM = GetWorld() ?
+        GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>() : nullptr;
+    AStrataCrawlProgressionDirector* Director = GM ? GM->GetCampaignDirector() : nullptr;
+    if (!Director || !Director->SkillTreeCatalog.IsValidIndex(Index)) return;
+    const FStrataCrawlSkillNodeDef& Node = Director->SkillTreeCatalog[Index];
+    const bool bPurchased = Director->TryPurchaseSkillNode(Node.NodeID);
+    if (GEngine)
+        GEngine->AddOnScreenDebugMessage(443, 5.f,
+            bPurchased ? FColor::Green : FColor::Yellow,
+            FString::Printf(TEXT("%s: %s (%d SCRAP)"),
+                bPurchased ? TEXT("SKILL UNLOCKED") : TEXT("SKILL UNAVAILABLE"),
+                *Node.Title, Node.ScrapCost));
+    if (bPurchased && StrataHUD)
+    {
+        UStrataCrawlSaveSubsystem* Saves =
+            GetGameInstance()->GetSubsystem<UStrataCrawlSaveSubsystem>();
+        if (Saves) StrataHUD->UpdateLevel(Saves->CurrentState().RiderLevel, Node.NodeID);
+    }
+}
+void AKinnullNativePawn::PurchaseSkill1() { PurchaseSkill(0); }
+void AKinnullNativePawn::PurchaseSkill2() { PurchaseSkill(1); }
+void AKinnullNativePawn::PurchaseSkill3() { PurchaseSkill(2); }
+void AKinnullNativePawn::PurchaseSkill4() { PurchaseSkill(3); }
+void AKinnullNativePawn::PurchaseSkill5() { PurchaseSkill(4); }
+void AKinnullNativePawn::PurchaseSkill6() { PurchaseSkill(5); }
+
+void AKinnullNativePawn::ToggleOfflinePatrol()
+{
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous) return;
+    AKinnullNativeGameMode* GM = GetWorld() ?
+        GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>() : nullptr;
+    AStrataCrawlProgressionDirector* Director = GM ? GM->GetCampaignDirector() : nullptr;
+    UGameInstance* GI = GetGameInstance();
+    const UStrataCrawlSaveSubsystem* Saves = GI ? GI->GetSubsystem<UStrataCrawlSaveSubsystem>() : nullptr;
+    if (!Director || !Saves) return;
+    const bool bActivate = !Saves->CurrentState().bPatrolEnabled;
+    if (Director->SetOfflinePatrolEnabled(bActivate) && GEngine)
+        GEngine->AddOnScreenDebugMessage(444, 5.f, FColor::Cyan,
+            bActivate ? TEXT("OFFLINE PATROL ENABLED") : TEXT("OFFLINE PATROL DISABLED"));
+}
+
+void AKinnullNativePawn::ClaimOfflinePatrol()
+{
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous) return;
+    AKinnullNativeGameMode* GM = GetWorld() ?
+        GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>() : nullptr;
+    AStrataCrawlProgressionDirector* Director = GM ? GM->GetCampaignDirector() : nullptr;
+    if (Director && GEngine)
+        GEngine->AddOnScreenDebugMessage(445, 5.f, FColor::Cyan,
+            Director->ClaimOfflinePatrol()
+                ? TEXT("OFFLINE PATROL REWARDS CLAIMED")
+                : TEXT("NO OFFLINE PATROL REWARDS AVAILABLE"));
 }
