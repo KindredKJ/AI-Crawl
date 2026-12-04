@@ -282,8 +282,6 @@ void AKinnullNativePawn::NotifyCombatDamage(float AppliedDamage)
     const float Now = GetWorld()->GetTimeSeconds();
     ComboChain = Now - PreviousHitTime <= 2.5f ? FMath::Min(100, ComboChain + 1) : 1;
     PreviousHitTime = Now;
-    if (PersistentAbilityProgression)
-        PersistentAbilityProgression->TrainAbility(FName(TEXT("KINNULL_STRIKE")), AppliedDamage * 0.4f);
     const float Cap = HasNativeSkill(FName(TEXT("SKILL_OVERCLOCK_CAP"))) ? 7.5f : 5.0f;
     const float Multiplier = FMath::Min(Cap, 1.f + 0.15f * ComboChain);
 
@@ -299,6 +297,10 @@ void AKinnullNativePawn::NotifyCombatDamage(float AppliedDamage)
         if (UStrataCrawlSaveSubsystem* Saves = GI->GetSubsystem<UStrataCrawlSaveSubsystem>())
         {
             FStrataCrawlMasterSave& P = Saves->MutableState();
+            const FStrataCrawlMasterSave Previous = P;
+            if (PersistentAbilityProgression)
+                PersistentAbilityProgression->ApplyTrainingInMemory(
+                    FName(TEXT("KINNULL_STRIKE")), AppliedDamage * 0.4f);
             const int32 PriorLevel = P.RiderLevel;
             P.CurrentXP = FMath::Min(1000000000.f, P.CurrentXP + AppliedDamage * 0.4f * Multiplier);
             while (P.RiderLevel < 100000 &&
@@ -312,7 +314,11 @@ void AKinnullNativePawn::NotifyCombatDamage(float AppliedDamage)
             P.LastSafeWorldLocation = GetActorLocation();
             P.bHasSavedWorldLocation = true;
             if (!Saves->SaveMasterState())
-                UE_LOG(LogTemp, Warning, TEXT("STRATACAST: progression save failed"));
+            {
+                P = Previous;
+                UE_LOG(LogTemp, Warning, TEXT("STRATACAST: combined combat XP/training save failed"));
+                return;
+            }
             if (StrataHUD && P.RiderLevel != PriorLevel)
                 StrataHUD->UpdateLevel(P.RiderLevel, NAME_None);
         }
