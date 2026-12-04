@@ -1,6 +1,11 @@
 #include "KinnullNativePawn.h"
 #include "KinnullNativeGameMode.h"
 #include "KinnullProceduralRig.h"
+#include "StrataCrawlSystems.h"
+#include "Blueprint/UserWidget.h"
+#include "Components/PostProcessComponent.h"
+#include "Engine/GameInstance.h"
+#include "GameFramework/PlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
@@ -39,7 +44,47 @@ AKinnullNativePawn::AKinnullNativePawn()
     Movement->Deceleration = 2700.0f;
     AnimatedRig = CreateDefaultSubobject<UKinnullProceduralRig>(TEXT("KinnullAnimatedCharacter"));
     AnimatedRig->SetupAttachment(Capsule);
+
+    StrataVisuals = CreateDefaultSubobject<UStrataCrawlVisualComponent>(TEXT("StrataVisualPresentation"));
+    StrataPostProcess = CreateDefaultSubobject<UPostProcessComponent>(TEXT("StrataPostProcess"));
+    StrataPostProcess->SetupAttachment(Capsule);
+    StrataPostProcess->bUnbound = true;
+    StrataPostProcess->BlendWeight = 1.f;
     Body->SetVisibility(false);
+}
+
+void AKinnullNativePawn::BeginPlay()
+{
+    Super::BeginPlay();
+    if (UGameInstance* GI = GetGameInstance())
+    {
+        if (UStrataCrawlSaveSubsystem* Saves = GI->GetSubsystem<UStrataCrawlSaveSubsystem>())
+            Saves->LoadMasterState();
+    }
+    if (StrataVisuals) StrataVisuals->SetOverclock(1.f, false);
+    TryInitializeStrataHUD();
+}
+
+void AKinnullNativePawn::TryInitializeStrataHUD()
+{
+    if (StrataHUD) return;
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    if (!PC || !PC->IsLocalController()) return;
+
+    StrataHUD = CreateWidget<UStrataCrawlHUDWidget>(
+        PC, UStrataCrawlHUDWidget::StaticClass());
+    if (!StrataHUD) return;
+    StrataHUD->AddToViewport(12);
+    StrataHUD->SetPositionInViewport(FVector2D(18.f, 228.f), false);
+    StrataHUD->SetDesiredSizeInViewport(FVector2D(360.f, 215.f));
+    StrataHUD->UpdateAuthority(InputAuthority);
+    StrataHUD->UpdateEntropyHeat(0);
+
+    if (UGameInstance* GI = GetGameInstance())
+    {
+        if (UStrataCrawlSaveSubsystem* Saves = GI->GetSubsystem<UStrataCrawlSaveSubsystem>())
+            StrataHUD->UpdateLevel(Saves->GetSavedState().RiderLevel, NAME_None);
+    }
 }
 
 void AKinnullNativePawn::SetupPlayerInputComponent(UInputComponent* Input)
@@ -55,25 +100,37 @@ void AKinnullNativePawn::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("Dodge"), IE_Pressed, this, &AKinnullNativePawn::Dodge);
 }
 
-void AKinnullNativePawn::Forward(float Axis) { AddMovementInput(FVector::ForwardVector, Axis); }
-void AKinnullNativePawn::Right(float Axis) { AddMovementInput(FVector::RightVector, Axis); }
+void AKinnullNativePawn::Forward(float Axis)
+{
+    if (InputAuthority != EStrataCrawlAuthority::AIAutonomous)
+        AddMovementInput(FVector::ForwardVector, Axis);
+}
+void AKinnullNativePawn::Right(float Axis)
+{
+    if (InputAuthority != EStrataCrawlAuthority::AIAutonomous)
+        AddMovementInput(FVector::RightVector, Axis);
+}
 void AKinnullNativePawn::Interact()
 {
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous && !bDispatchingAI) return;
     if (AKinnullNativeGameMode* GM = GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>())
         GM->Interact(this);
 }
 void AKinnullNativePawn::Predict()
 {
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous && !bDispatchingAI) return;
     if (AKinnullNativeGameMode* GM = GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>())
         GM->Predict();
 }
 void AKinnullNativePawn::ToggleDepth()
 {
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous && !bDispatchingAI) return;
     if (AKinnullNativeGameMode* GM = GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>())
         GM->ToggleDepth();
 }
 void AKinnullNativePawn::NewRun()
 {
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous && !bDispatchingAI) return;
     if (AKinnullNativeGameMode* GM = GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>())
         GM->StartNewRun();
 }
@@ -104,11 +161,13 @@ void AKinnullNativePawn::TriggerCombatHit()
 }
 void AKinnullNativePawn::Fire()
 {
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous && !bDispatchingAI) return;
     if (AKinnullNativeGameMode* GM = GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>())
         GM->FireWeapon(this);
 }
 void AKinnullNativePawn::Dodge()
 {
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous && !bDispatchingAI) return;
     if (AKinnullNativeGameMode* GM = GetWorld()->GetAuthGameMode<AKinnullNativeGameMode>())
         GM->Dodge(this);
 }
@@ -131,9 +190,117 @@ void AKinnullNativePawn::EndCinematicBeat()
 void AKinnullNativePawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    TryInitializeStrataHUD();
+    if (InputAuthority != EStrataCrawlAuthority::HumanOnly)
+    {
+        const FVector2D Move = AIDirectionalInput.GetClampedToMaxSize(1.f);
+        AddMovementInput(FVector::ForwardVector, Move.Y);
+        AddMovementInput(FVector::RightVector, Move.X);
+    }
     if (CinematicTime <= 0.f) return;
     CinematicTime -= DeltaSeconds;
     const float TargetLength = CinematicBeat == 0 ? 1100.f : 800.f;
     Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength,TargetLength,DeltaSeconds,.9f);
     if (CinematicTime <= 0.f) EndCinematicBeat();
+}
+
+
+void AKinnullNativePawn::SetControlAuthority(EStrataCrawlAuthority Mode)
+{
+    InputAuthority = Mode;
+    if (Mode == EStrataCrawlAuthority::HumanOnly)
+        AIDirectionalInput = FVector2D::ZeroVector;
+    if (StrataHUD) StrataHUD->UpdateAuthority(Mode);
+}
+
+void AKinnullNativePawn::SubmitAIMovement(FVector2D Input)
+{
+    if (InputAuthority == EStrataCrawlAuthority::HumanOnly) return;
+    if (!FMath::IsFinite(Input.X) || !FMath::IsFinite(Input.Y)) return;
+    AIDirectionalInput = Input.GetClampedToMaxSize(1.f);
+}
+
+void AKinnullNativePawn::SubmitAIAction(FName Action)
+{
+    if (InputAuthority == EStrataCrawlAuthority::HumanOnly) return;
+    // Legal command vocabulary is explicit; no arbitrary function dispatch.
+    bDispatchingAI = true;
+    if (Action == TEXT("Interact")) Interact();
+    else if (Action == TEXT("Predict")) Predict();
+    else if (Action == TEXT("ToggleDepth")) ToggleDepth();
+    else if (Action == TEXT("Fire")) Fire();
+    else if (Action == TEXT("Dodge")) Dodge();
+    else if (Action == TEXT("NewRun")) NewRun();
+    bDispatchingAI = false;
+}
+
+void AKinnullNativePawn::NotifyCombatDamage(float AppliedDamage)
+{
+    if (!FMath::IsFinite(AppliedDamage) || AppliedDamage <= 0.f || !GetWorld())
+        return;
+
+    const float Now = GetWorld()->GetTimeSeconds();
+    ComboChain = Now - PreviousHitTime <= 2.5f ? FMath::Min(100, ComboChain + 1) : 1;
+    PreviousHitTime = Now;
+    const float Multiplier = FMath::Min(10.f, 1.f + 0.15f * ComboChain);
+
+    if (StrataVisuals) StrataVisuals->SetOverclock(Multiplier, false);
+    if (StrataHUD)
+    {
+        StrataHUD->UpdateCombo(TEXT("KINNULL_STRIKE"), ComboChain, AppliedDamage);
+        StrataHUD->UpdateOverclock(Multiplier, false);
+    }
+
+    if (UGameInstance* GI = GetGameInstance())
+    {
+        if (UStrataCrawlSaveSubsystem* Saves = GI->GetSubsystem<UStrataCrawlSaveSubsystem>())
+        {
+            FStrataCrawlMasterSave& P = Saves->MutableState();
+            const int32 PriorLevel = P.RiderLevel;
+            P.CurrentXP = FMath::Min(1000000000.f, P.CurrentXP + AppliedDamage * 0.4f * Multiplier);
+            while (P.RiderLevel < 100000 &&
+                   P.CurrentXP >= static_cast<float>(P.RiderLevel) * 100.f)
+            {
+                P.CurrentXP -= static_cast<float>(P.RiderLevel) * 100.f;
+                ++P.RiderLevel;
+            }
+            P.LastSafeWorldLocation = GetActorLocation();
+            P.bHasSavedWorldLocation = true;
+            if (!Saves->SaveMasterState())
+                UE_LOG(LogTemp, Warning, TEXT("STRATACAST: progression save failed"));
+            if (StrataHUD && P.RiderLevel != PriorLevel)
+                StrataHUD->UpdateLevel(P.RiderLevel, NAME_None);
+        }
+    }
+}
+
+void AKinnullNativePawn::GrantStrataRelic(const FStrataCrawlGear& Relic)
+{
+    if (Relic.ItemId.IsNone() || !GetGameInstance()) return;
+    UStrataCrawlSaveSubsystem* Saves =
+        GetGameInstance()->GetSubsystem<UStrataCrawlSaveSubsystem>();
+    if (!Saves) return;
+    FStrataCrawlMasterSave& P = Saves->MutableState();
+    if (P.UnlockedInventory.ContainsByPredicate(
+        [&Relic](const FStrataCrawlGear& Item) { return Item.ItemId == Relic.ItemId; }))
+        return;
+
+    const FStrataCrawlMasterSave Previous = P;
+    P.UnlockedInventory.Add(Relic);
+    if (Relic.Rarity == EStrataCrawlRarity::Genesis)
+    {
+        ++P.ReclaimedKINNULLShards;
+        P.LiberatedSectors.AddUnique(TEXT("KINNULL_FIREWALL_SECTOR"));
+        P.DiscoveredLoreIds.AddUnique(TEXT("KINNULL_FIREWALL_GUARDIAN"));
+    }
+    P.LastSafeWorldLocation = GetActorLocation();
+    P.bHasSavedWorldLocation = true;
+    if (!Saves->SaveMasterState())
+    {
+        P = Previous;
+        UE_LOG(LogTemp, Warning, TEXT("STRATACAST: relic unlock save failed"));
+        return;
+    }
+    if (StrataVisuals) StrataVisuals->SetActiveRelic(Relic);
+    if (StrataHUD) StrataHUD->ShowRelic(Relic);
 }
