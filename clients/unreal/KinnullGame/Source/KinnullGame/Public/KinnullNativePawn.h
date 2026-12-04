@@ -45,6 +45,15 @@ public:
     UFUNCTION(BlueprintCallable, Category="AI Crawl|Progression")
     void GrantStrataRelic(const FStrataCrawlGear& Relic);
 
+    UFUNCTION(BlueprintCallable, Category="AI Crawl|Progression")
+    bool EquipStrataRelic(FName ItemId);
+
+    UFUNCTION(BlueprintPure, Category="AI Crawl|Progression")
+    float GetRelicDamageMultiplier() const;
+
+    UFUNCTION(BlueprintPure, Category="AI Crawl|Progression")
+    float GetRelicCooldownReduction() const;
+
     /** Called only for authoritative successful enemy damage, never a fake combo. */
     void NotifyCombatDamage(float AppliedDamage);
 
