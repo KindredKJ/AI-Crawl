@@ -616,13 +616,13 @@ void AKinnullNativeGameMode::FireWeapon(AKinnullNativePawn* Player)
         if (Target->IsBoss() && Target->IsDefeated())
         {
             FStrataCrawlGear Prime;
-            Prime.ItemId = TEXT("KINNULL_GENESIS_PRIME_FIREWALL");
+            Prime.ItemId = FName(TEXT("KINNULL_GENESIS_PRIME_FIREWALL"));
             Prime.DisplayName = TEXT("Genesis Prime: Firewall Heart");
             Prime.Rarity = EStrataCrawlRarity::Genesis;
             Prime.RequiredRiderLevel = 1;
             Prime.DamageMultiplier = 1.25f;
             Prime.CooldownReduction = 0.10f;
-            Prime.GrantedComboModifier = TEXT("KINNULL_PRISMATIC_CRIMSON");
+            Prime.GrantedComboModifier = FName(TEXT("KINNULL_PRISMATIC_CRIMSON"));
             Player->GrantStrataRelic(Prime);
         }
     }
