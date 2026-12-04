@@ -29,7 +29,13 @@ bool UStrataCrawlSaveSubsystem::Validate(const FStrataCrawlMasterSave& Value)
         Value.LiberatedSectors.Num() > 10000 ||
         Value.UnlockedSkillNodes.Num() > 10000 ||
         Value.UnlockedInventory.Num() > 10000 ||
-        Value.DiscoveredLoreIds.Num() > 10000)
+        Value.DiscoveredLoreIds.Num() > 10000 ||
+        Value.CampaignSector < 1 || Value.CampaignSector > 5 ||
+        Value.SectorEliminations < 0 || Value.SectorEliminations > 100000 ||
+        Value.Scrap < 0 || Value.Scrap > 100000000 ||
+        Value.LastPatrolSettlementUtc < 0 ||
+        Value.LastPatrolSettlementUtc > 4102444800LL ||
+        (Value.bCampaignComplete && Value.CampaignSector != 5))
         return false;
 
     const FVector& P = Value.LastSafeWorldLocation;
