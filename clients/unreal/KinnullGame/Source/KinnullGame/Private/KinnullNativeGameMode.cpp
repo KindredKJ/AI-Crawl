@@ -577,7 +577,9 @@ void AKinnullNativeGameMode::FireWeapon(AKinnullNativePawn* Player)
 {
     if (!Player || !State || State->Phase != EKinnullPhase::Escape ||
         State->Host == EKinnullHost::Signal || PlayerWeaponCooldown > 0.f) return;
-    PlayerWeaponCooldown = State->Host == EKinnullHost::Security ? 0.35f : 0.58f;
+    PlayerWeaponCooldown = FMath::Max(0.05f,
+        (State->Host == EKinnullHost::Security ? 0.35f : 0.58f) *
+        (1.f - Player->GetRelicCooldownReduction()));
     Player->TriggerCombatAttack();
     AKinnullCombatEnemy* Target = nullptr;
     float Best = 1150.f;
@@ -607,8 +609,8 @@ void AKinnullNativeGameMode::FireWeapon(AKinnullNativePawn* Player)
         Notice(TEXT("Shot blocked by structural geometry."),FColor::Yellow);
         return;
     }
-    const float Power = State->Host == EKinnullHost::Security ?
-        (State->bRecursive ? 55.f : 38.f) : 20.f;
+    const float Power = (State->Host == EKinnullHost::Security ?
+        (State->bRecursive ? 55.f : 38.f) : 20.f) * Player->GetRelicDamageMultiplier();
     const float Applied = Target->ReceiveKinnullDamage(Power);
     if (Applied > 0.f)
     {
