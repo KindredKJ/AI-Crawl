@@ -1,6 +1,7 @@
 #include "StrataProgressionComponent.h"
 
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "JsonObjectConverter.h"
 
 UStrataProgressionComponent::UStrataProgressionComponent()
@@ -17,7 +18,7 @@ void UStrataProgressionComponent::BeginPlay()
 
 UStrataCrawlSaveSubsystem* UStrataProgressionComponent::Saved() const
 {
-    const UWorld* World = GetWorld();
+    UWorld* World = GetWorld();
     UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
     return GI ? GI->GetSubsystem<UStrataCrawlSaveSubsystem>() : nullptr;
 }
