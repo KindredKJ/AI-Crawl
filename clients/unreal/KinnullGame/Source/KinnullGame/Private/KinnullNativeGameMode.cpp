@@ -537,6 +537,14 @@ bool AKinnullNativeGameMode::IsCombatActive() const
 }
 void AKinnullNativeGameMode::StartCombatWave(int32 Wave)
 {
+    if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+    {
+        if (AKinnullNativePawn* Player = Cast<AKinnullNativePawn>(PC->GetPawn()))
+        {
+            if (Player->StrataVisuals) Player->StrataVisuals->SetEntropyHeat(Wave);
+            if (Player->StrataHUD) Player->StrataHUD->UpdateEntropyHeat(Wave);
+        }
+    }
     if (!State || State->Phase == EKinnullPhase::Complete) return;
     if (Wave == 1 && bCombatActivated) return;
     if (Wave == 2 && bBossSpawned) return;
@@ -602,6 +610,22 @@ void AKinnullNativeGameMode::FireWeapon(AKinnullNativePawn* Player)
     const float Power = State->Host == EKinnullHost::Security ?
         (State->bRecursive ? 55.f : 38.f) : 20.f;
     const float Applied = Target->ReceiveKinnullDamage(Power);
+    if (Applied > 0.f)
+    {
+        Player->NotifyCombatDamage(Applied);
+        if (Target->IsBoss() && Target->IsDefeated())
+        {
+            FStrataCrawlGear Prime;
+            Prime.ItemId = TEXT("KINNULL_GENESIS_PRIME_FIREWALL");
+            Prime.DisplayName = TEXT("Genesis Prime: Firewall Heart");
+            Prime.Rarity = EStrataCrawlRarity::Genesis;
+            Prime.RequiredRiderLevel = 1;
+            Prime.DamageMultiplier = 1.25f;
+            Prime.CooldownReduction = 0.10f;
+            Prime.GrantedComboModifier = TEXT("KINNULL_PRISMATIC_CRIMSON");
+            Player->GrantStrataRelic(Prime);
+        }
+    }
     Notice(FString::Printf(TEXT("TARGET HIT: %.0f damage. Host %s."),
         Applied,State->Host == EKinnullHost::Security ? TEXT("SECURITY") : TEXT("MAINTENANCE")));
     if (!IsCombatActive())
