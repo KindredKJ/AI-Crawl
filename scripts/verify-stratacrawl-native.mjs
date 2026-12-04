@@ -43,7 +43,7 @@ for (const fn of ['SubmitAIMovement', 'SubmitAIAction', 'SetControlAuthority',
   assert.ok(pawn.includes('::' + fn + '('), 'Missing wired pawn function ' + fn);
 assert.match(pawn, /InputAuthority == EStrataCrawlAuthority::AIAutonomous/);
 assert.match(ph, /LastAIMovementUpdateTime/);
-assert.match(pawn, /GetTimeSeconds\(\) - LastAIMovementUpdateTime > 0\.35f/);
+assert.match(pawn, /GetTimeSeconds\(\) - LastAIMovementUpdateTime > MaxAIMovementAge/);
 assert.match(pawn, /CreateDefaultSubobject<UPostProcessComponent>/);
 assert.match(pawn, /CreateWidget<UStrataCrawlHUDWidget>/);
 assert.match(mode, /Target->IsBoss\(\) && Target->IsDefeated\(\)/);
@@ -54,5 +54,39 @@ assert.match(mode, /Player->GetRelicCooldownReduction\(\)/);
 for (const fragment of ['StrataProgressionAndLoot.h', 'StrataChronicleSubsystem.h',
   'StrataDualInputRouter.h', 'AICRAWL_API'])
   assert.ok(!h.includes(fragment) && !cpp.includes(fragment), 'Missing class dependency still referenced: ' + fragment);
+const directorHeader = source('Source/KinnullGame/Public/StrataCrawlProgressionDirector.h');
+const directorCpp = source('Source/KinnullGame/Private/StrataCrawlProgressionDirector.cpp');
+const abilityHeader = source('Source/KinnullGame/Public/StrataProgressionComponent.h');
+const abilityCpp = source('Source/KinnullGame/Private/StrataProgressionComponent.cpp');
+const input = source('Config/DefaultInput.ini');
+for (const id of ['SKILL_OVERCLOCK_CAP','SKILL_SYMBIOTE_SYNC','SKILL_DESPERATION_EDGE',
+  'SKILL_SW08_SYNTHESIS','SKILL_ENTROPY_HARVEST','SKILL_GENESIS_AVATAR'])
+  assert.ok(directorCpp.includes(id), 'Missing skill catalog node ' + id);
+for (const method of ['RecordSectorElimination','CompleteSectorBoss','TryPurchaseSkillNode',
+ 'SetOfflinePatrolEnabled','ClaimOfflinePatrol','SpawnSectorEncounter'])
+  assert.ok((directorCpp + mode).includes('::' + method + '('), 'Missing native gameplay method ' + method);
+for (const method of ['TrainAbility','GetEffectiveAbilityPower','ExportProgressionJson',
+  'ImportProgressionJson','SetAbilityEnvironmentSensitive'])
+  assert.ok(abilityCpp.includes('::' + method + '('), 'Missing ability method ' + method);
+assert.match(abilityHeader, /FStrataCrawlAbilitySnapshot/);
+assert.match(directorHeader, /DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams/);
+assert.match(mode, /CampaignDirector->RecordSectorElimination\(\)/);
+assert.match(mode, /CampaignDirector->CompleteSectorBoss\(\)/);
+assert.match(mode, /SpawnSectorEncounter\(\)/);
+for (const key of ['PurchaseSkill1','PurchaseSkill2','PurchaseSkill3',
+  'PurchaseSkill4','PurchaseSkill5','PurchaseSkill6','PatrolToggle','PatrolClaim'])
+  assert.ok(input.includes('ActionName="' + key + '"') &&
+    pawn.includes('TEXT("' + key + '")'), 'Missing game control ' + key);
+assert.match(pawn, /PersistentAbilityProgression->TrainAbility/);
+assert.match(pawn, /SKILL_ENTROPY_HARVEST/);
+assert.match(pawn, /SKILL_SYMBIOTE_SYNC/);
+assert.match(pawn, /SKILL_DESPERATION_EDGE/);
+assert.match(pawn, /SKILL_GENESIS_AVATAR/);
+assert.match(pawn, /SKILL_SW08_SYNTHESIS/);
+assert.match(pawn, /SKILL_OVERCLOCK_CAP/);
+const releaseScript = readFileSync('scripts/Release-AICrawlStrataCast.ps1', 'utf8');
+for (const step of ['Build-KinnullNative.ps1','Sign-KinnullForStrataCast.ps1',
+ 'Configuration Shipping','Get-FileHash','signed = $false','signedManifest'])
+ assert.ok(releaseScript.includes(step), 'Missing signed UE shipping release step '+step);
 console.log('STRATACRAWL_NATIVE_SOURCE_CONTRACT_PASS: real KinnullGame integration, UMG, five rarities, postprocess, AI authority, save+backup, boss reward');
 console.log('NOTE: this does not prove Unreal 5.8 compilation, gameplay FPS, or signed packaging.');
