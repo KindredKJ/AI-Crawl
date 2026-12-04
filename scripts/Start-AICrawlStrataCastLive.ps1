@@ -65,14 +65,26 @@ $game = Start-Process -FilePath $gameExe -WorkingDirectory (Split-Path -Parent $
 if (-not $game) { throw 'Native game process did not start.' }
 
 $windowTitle = ''
+$windowProcessId = 0
+$verifiedRootPrefix = [System.IO.Path]::GetFullPath($PackageRoot).TrimEnd([char]'\') + '\'
 for ($attempt = 0; $attempt -lt 120; $attempt++) {
-    $running = Get-Process -Id $game.Id -ErrorAction SilentlyContinue
-    if (-not $running) {
-        throw 'Native game process exited before creating a capture window.'
-    }
-    if ($running.MainWindowHandle -ne 0 -and
-        -not [string]::IsNullOrWhiteSpace($running.MainWindowTitle)) {
-        $windowTitle = $running.MainWindowTitle
+    # Packaged UE launcher executables may spawn a second Win64 game process.
+    # Resolve the real visible child, but only when its binary remains under
+    # the SAME previously signature-verified package root.
+    $windows = @(Get-Process -ErrorAction SilentlyContinue |
+        Where-Object {
+            try {
+                $_.ProcessName -match '^KinnullGame' -and
+                $_.MainWindowHandle -ne 0 -and
+                -not [string]::IsNullOrWhiteSpace($_.MainWindowTitle) -and
+                -not [string]::IsNullOrWhiteSpace($_.Path) -and
+                [System.IO.Path]::GetFullPath($_.Path).StartsWith(
+                    $verifiedRootPrefix, [System.StringComparison]::OrdinalIgnoreCase)
+            } catch { $false }
+        } | Sort-Object Id)
+    if ($windows.Count -gt 0) {
+        $windowTitle = $windows[0].MainWindowTitle
+        $windowProcessId = $windows[0].Id
         break
     }
     Start-Sleep -Seconds 1
@@ -114,7 +126,7 @@ try {
         Write-Host '[STRATACAST] Confirm actual viewer playback in YouTube Studio.' -ForegroundColor Yellow
         Write-Host '[STRATACAST] Local archive: .stratacast/live/recordings/' -ForegroundColor Cyan
         Write-Host '[STRATACAST] Ctrl+C ends this local stream session.' -ForegroundColor Yellow
-        while (Get-Process -Id $game.Id -ErrorAction SilentlyContinue) {
+        while (Get-Process -Id $windowProcessId -ErrorAction SilentlyContinue) {
             & $node $encoder @scriptArgs
             $code = $LASTEXITCODE
             if ($code -eq 0) {
@@ -125,7 +137,7 @@ try {
             if (-not $AutoReconnect) {
                 throw "StrataCast encoder stopped with code $code."
             }
-            if (-not (Get-Process -Id $game.Id -ErrorAction SilentlyContinue)) { break }
+            if (-not (Get-Process -Id $windowProcessId -ErrorAction SilentlyContinue)) { break }
             $delay = [Math]::Min(60, [Math]::Max(3, [Math]::Pow(2, [Math]::Min($failures, 5))))
             Write-Warning "Video session stopped. Reconnecting after $delay seconds; recording retained."
             Start-Sleep -Seconds ([int]$delay)
