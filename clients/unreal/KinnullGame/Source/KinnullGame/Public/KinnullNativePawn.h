@@ -12,6 +12,7 @@ class UCameraComponent;
 class UFloatingPawnMovement;
 class UKinnullProceduralRig;
 class UPostProcessComponent;
+class UStrataProgressionComponent;
 
 UCLASS()
 class KINNULLGAME_API AKinnullNativePawn : public APawn
@@ -29,6 +30,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<UFloatingPawnMovement> Movement;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<UKinnullProceduralRig> AnimatedRig;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<UStrataCrawlVisualComponent> StrataVisuals;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<UStrataProgressionComponent> PersistentAbilityProgression;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<UPostProcessComponent> StrataPostProcess;
     UPROPERTY(BlueprintReadOnly, Category="AI Crawl|HUD") TObjectPtr<UStrataCrawlHUDWidget> StrataHUD;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI Crawl|Control") EStrataCrawlAuthority InputAuthority = EStrataCrawlAuthority::HumanOnly;
