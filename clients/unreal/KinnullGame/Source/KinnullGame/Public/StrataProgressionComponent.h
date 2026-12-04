@@ -25,6 +25,8 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="AI Crawl|Abilities")
     bool TrainAbility(FName AbilityId, float DeltaXP);
+    /** Native-only batched training: caller must commit the shared master save. */
+    bool ApplyTrainingInMemory(FName AbilityId, float DeltaXP);
 
     UFUNCTION(BlueprintPure, Category="AI Crawl|Abilities")
     float GetEffectiveAbilityPower(FName AbilityId, float WeatherPenaltyMultiplier) const;
