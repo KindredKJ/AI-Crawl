@@ -4,6 +4,8 @@
 #include "StrataCrawlSystems.h"
 #include "StrataProgressionComponent.h"
 #include "StrataCrawlProgressionDirector.h"
+#include "KinnullCombatEnemy.h"
+#include "EngineUtils.h"
 #include "Engine/Engine.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/PostProcessComponent.h"
@@ -122,6 +124,7 @@ void AKinnullNativePawn::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("PurchaseSkill6"), IE_Pressed, this, &AKinnullNativePawn::PurchaseSkill6);
     Input->BindAction(TEXT("PatrolToggle"), IE_Pressed, this, &AKinnullNativePawn::ToggleOfflinePatrol);
     Input->BindAction(TEXT("PatrolClaim"), IE_Pressed, this, &AKinnullNativePawn::ClaimOfflinePatrol);
+    Input->BindAction(TEXT("ToggleCoPilot"), IE_Pressed, this, &AKinnullNativePawn::CycleControlAuthority);
 }
 
 void AKinnullNativePawn::Forward(float Axis)
@@ -228,6 +231,7 @@ void AKinnullNativePawn::Tick(float DeltaSeconds)
     }
     if (InputAuthority != EStrataCrawlAuthority::HumanOnly)
     {
+        if (bUseNativeTacticalFallback) NativeTacticalDecision();
         // Reject stale AI direction if its policy process stalls or disconnects.
         const float MaxAIMovementAge = HasNativeSkill(FName(TEXT("SKILL_SYMBIOTE_SYNC"))) ? 0.70f : 0.35f;
         if (!GetWorld() || GetWorld()->GetTimeSeconds() - LastAIMovementUpdateTime > MaxAIMovementAge)
@@ -249,6 +253,7 @@ void AKinnullNativePawn::SetControlAuthority(EStrataCrawlAuthority Mode)
     InputAuthority = Mode;
     AIDirectionalInput = FVector2D::ZeroVector;
     LastAIMovementUpdateTime = -1000.f;
+    LastExternalAIMovementTime = -1000.f;
     if (StrataHUD) StrataHUD->UpdateAuthority(Mode);
 }
 
@@ -258,6 +263,7 @@ void AKinnullNativePawn::SubmitAIMovement(FVector2D Input)
     if (!FMath::IsFinite(Input.X) || !FMath::IsFinite(Input.Y)) return;
     AIDirectionalInput = Input.GetClampedToMaxSize(1.f);
     LastAIMovementUpdateTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1000.f;
+    LastExternalAIMovementTime = LastAIMovementUpdateTime;
 }
 
 void AKinnullNativePawn::SubmitAIAction(FName Action)
@@ -486,4 +492,66 @@ void AKinnullNativePawn::ClaimOfflinePatrol()
             Director->ClaimOfflinePatrol()
                 ? TEXT("OFFLINE PATROL REWARDS CLAIMED")
                 : TEXT("NO OFFLINE PATROL REWARDS AVAILABLE"));
+}
+
+
+void AKinnullNativePawn::CycleControlAuthority()
+{
+    const EStrataCrawlAuthority Next =
+        InputAuthority == EStrataCrawlAuthority::HumanOnly
+        ? EStrataCrawlAuthority::HybridCoPilot :
+        InputAuthority == EStrataCrawlAuthority::HybridCoPilot
+        ? EStrataCrawlAuthority::AIAutonomous : EStrataCrawlAuthority::HumanOnly;
+    SetControlAuthority(Next);
+    if (GEngine)
+    {
+        const TCHAR* Label = Next == EStrataCrawlAuthority::HumanOnly
+            ? TEXT("CONTROL: HUMAN")
+            : Next == EStrataCrawlAuthority::HybridCoPilot
+            ? TEXT("CONTROL: HUMAN + NATIVE TACTICAL AI")
+            : TEXT("CONTROL: NATIVE TACTICAL AI");
+        GEngine->AddOnScreenDebugMessage(446, 5.f, FColor::Cyan, Label);
+    }
+}
+
+void AKinnullNativePawn::NativeTacticalDecision()
+{
+    UWorld* World = GetWorld();
+    if (!World) return;
+    const float Now = World->GetTimeSeconds();
+    if (Now < NextNativeTacticalDecisionTime) return;
+    NextNativeTacticalDecisionTime = Now + 0.25f;
+
+    // A live external policy wins. The built-in policy is a bounded
+    // reactive combat fallback, not trained general-purpose cognition.
+    if (Now - LastExternalAIMovementTime <= 0.35f) return;
+
+    AKinnullCombatEnemy* Chosen = nullptr;
+    float NearestSq = FMath::Square(1700.f);
+    for (TActorIterator<AKinnullCombatEnemy> It(World); It; ++It)
+    {
+        AKinnullCombatEnemy* Enemy = *It;
+        if (!IsValid(Enemy) || Enemy->IsDefeated()) continue;
+        const float DistSq = FVector::DistSquared2D(
+            Enemy->GetActorLocation(), GetActorLocation());
+        if (DistSq < NearestSq)
+        {
+            NearestSq = DistSq;
+            Chosen = Enemy;
+        }
+    }
+
+    if (InputAuthority == EStrataCrawlAuthority::AIAutonomous)
+    {
+        // No arbitrary wandering into walls when there is no actual target.
+        AIDirectionalInput = FVector2D::ZeroVector;
+        if (Chosen && NearestSq > FMath::Square(330.f))
+        {
+            const FVector Towards = (Chosen->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+            AIDirectionalInput = FVector2D(Towards.Y, Towards.X);
+        }
+        LastAIMovementUpdateTime = Now;
+    }
+    if (Chosen && NearestSq < FMath::Square(1050.f))
+        SubmitAIAction(FName(TEXT("Fire")));
 }
