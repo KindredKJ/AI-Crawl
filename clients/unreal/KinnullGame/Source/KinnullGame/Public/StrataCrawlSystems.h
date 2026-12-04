@@ -40,6 +40,17 @@ struct KINNULLGAME_API FStrataCrawlGear
 };
 
 USTRUCT(BlueprintType)
+struct KINNULLGAME_API FStrataCrawlAbilityRecord
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName AbilityId = NAME_None;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 MasteryLevel = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float TrainingXP = 0.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float BasePowerScalar = 1.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bAffectedByEnvironment = false;
+};
+
+USTRUCT(BlueprintType)
 struct KINNULLGAME_API FStrataCrawlMasterSave
 {
     GENERATED_BODY()
@@ -59,6 +70,8 @@ struct KINNULLGAME_API FStrataCrawlMasterSave
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Scrap = 0;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bPatrolEnabled = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) int64 LastPatrolSettlementUtc = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FStrataCrawlAbilityRecord> PersistentAbilities;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) float EnvironmentResistance = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FName> DiscoveredLoreIds;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bHasSavedWorldLocation = false;
     UPROPERTY(EditAnywhere, BlueprintReadWrite) FVector LastSafeWorldLocation = FVector::ZeroVector;
