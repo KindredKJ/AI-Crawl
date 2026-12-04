@@ -8,6 +8,7 @@
 class AKinnullNativePawn;
 class AKinnullPropActor;
 class AKinnullCombatEnemy;
+class AStrataCrawlProgressionDirector;
 class USoundBase;
 class ADirectionalLight;
 class ASkyLight;
@@ -40,6 +41,9 @@ public:
 
 private:
     UPROPERTY(Transient) TObjectPtr<UKinnullNativeSaveGame> State;
+    UPROPERTY(Transient) TObjectPtr<AStrataCrawlProgressionDirector> CampaignDirector;
+    float NextSectorEncounterDelay = 8.f;
+    void SpawnSectorEncounter();
     UPROPERTY(Transient) TArray<TObjectPtr<AKinnullPropActor>> Props;
     UPROPERTY(Transient) TObjectPtr<AKinnullPropActor> InnerGate;
     UPROPERTY(Transient) TObjectPtr<AKinnullPropActor> OuterGate;
