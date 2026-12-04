@@ -48,6 +48,14 @@ bool UStrataCrawlSaveSubsystem::Validate(const FStrataCrawlMasterSave& Value)
             Gear.CooldownReduction < 0.0f || Gear.CooldownReduction > 1.0f)
             return false;
     }
+    if (!Value.EquippedItemId.IsNone() &&
+        !Value.UnlockedInventory.ContainsByPredicate(
+            [&Value](const FStrataCrawlGear& Gear)
+            {
+                return Gear.ItemId == Value.EquippedItemId &&
+                    Value.RiderLevel >= Gear.RequiredRiderLevel;
+            }))
+        return false;
     return true;
 }
 
@@ -62,7 +70,8 @@ bool UStrataCrawlSaveSubsystem::SaveMasterState()
     if (!Validate(Payload)) return false;
 
     FString Json;
-    if (!FJsonObjectConverter::UStructToJsonObjectString(Payload, Json)) return false;
+    if (!FJsonObjectConverter::UStructToJsonObjectString(Payload, Json) ||
+        Json.Len() > 4000000) return false;
 
     const FString Target = SavePath();
     const FString Temporary = Target + TEXT(".tmp");
@@ -152,10 +161,10 @@ void UStrataCrawlVisualComponent::SetActiveRelic(const FStrataCrawlGear& Relic)
     if (VisualParameters && GetWorld())
     {
         UKismetMaterialLibrary::SetScalarParameterValue(
-            GetWorld(), VisualParameters, TEXT("RelicAuraIntensity"),
+            GetWorld(), VisualParameters, FName(TEXT("RelicAuraIntensity")),
             bGenesisAura ? 4.5f : 1.8f);
         UKismetMaterialLibrary::SetVectorParameterValue(
-            GetWorld(), VisualParameters, TEXT("RiderRelicEmissiveColor"),
+            GetWorld(), VisualParameters, FName(TEXT("RiderRelicEmissiveColor")),
             RarityColor(Relic.Rarity, GetWorld()->GetTimeSeconds()));
     }
 }
@@ -197,19 +206,19 @@ void UStrataCrawlVisualComponent::UpdateVisuals()
     {
         UKismetMaterialLibrary::SetScalarParameterValue(World, VisualParameters, Name, Value);
     };
-    Scalar(TEXT("OverclockNormalized"), Normalized);
-    Scalar(TEXT("SpeedLinesOpacity"), Normalized * 0.85f);
-    Scalar(TEXT("DesperationVignetteIntensity"), Pulse);
-    Scalar(TEXT("EntropyFogDensity"), Heat * 0.75f);
+    Scalar(FName(TEXT("OverclockNormalized")), Normalized);
+    Scalar(FName(TEXT("SpeedLinesOpacity")), Normalized * 0.85f);
+    Scalar(FName(TEXT("DesperationVignetteIntensity")), Pulse);
+    Scalar(FName(TEXT("EntropyFogDensity")), Heat * 0.75f);
 
     UKismetMaterialLibrary::SetVectorParameterValue(
-        World, VisualParameters, TEXT("StrataSkyHorizonColor"),
+        World, VisualParameters, FName(TEXT("StrataSkyHorizonColor")),
         FMath::Lerp(FLinearColor(0.04f, 0.22f, 0.45f),
                     FLinearColor(0.85f, 0.04f, 0.14f), Heat));
 
     if (bGenesisAura)
         UKismetMaterialLibrary::SetVectorParameterValue(
-            World, VisualParameters, TEXT("RiderRelicEmissiveColor"),
+            World, VisualParameters, FName(TEXT("RiderRelicEmissiveColor")),
             RarityColor(EStrataCrawlRarity::Genesis, World->GetTimeSeconds()));
 }
 
