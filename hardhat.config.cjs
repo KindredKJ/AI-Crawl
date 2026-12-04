@@ -5,10 +5,10 @@ const { TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD } = require('hardhat/builtin-tasks/
 
 // Pin the npm-distributed compiler so CI builds do not depend on a mutable download endpoint.
 subtask(TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD, async ({ solcVersion }, _hre, runSuper) => {
-  if (solcVersion === '0.8.36') {
+  if (solcVersion === '0.8.39') {
     const activeCompiler = require('solc').version();
-    if (!activeCompiler.startsWith('0.8.36+')) {
-      throw new Error(`solc_version_mismatch:configured_0.8.36:installed_${activeCompiler}`);
+    if (!activeCompiler.startsWith('0.8.39+')) {
+      throw new Error(`solc_version_mismatch:configured_0.8.39:installed_${activeCompiler}`);
     }
     return {
       compilerPath: require.resolve('solc/soljson.js'),
@@ -24,7 +24,7 @@ const accounts = process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVAT
 
 module.exports = {
   solidity: {
-    version: '0.8.36',
+    version: '0.8.39',
     settings: { optimizer: { enabled: true, runs: 500 }, viaIR: true },
   },
   networks: {
