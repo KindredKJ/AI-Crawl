@@ -14,6 +14,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Check dependency lock and native migration consistency
+        run: node scripts/check-dependency-integrity.mjs
       - run: npm ci
       - run: npm run lint
       - run: npm test
