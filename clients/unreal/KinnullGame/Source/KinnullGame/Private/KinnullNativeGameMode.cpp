@@ -1,4 +1,5 @@
 #include "KinnullNativeGameMode.h"
+#include "StrataCrawlProgressionDirector.h"
 #include "KinnullNativePawn.h"
 #include "KinnullCombatEnemy.h"
 #include "Sound/SoundBase.h"
@@ -8,6 +9,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/PointLight.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
@@ -170,6 +172,10 @@ void AKinnullNativeGameMode::BeginPlay()
 {
     Super::BeginPlay();
     LoadSavedState();
+    CampaignDirector = GetWorld()->SpawnActor<AStrataCrawlProgressionDirector>(
+        AStrataCrawlProgressionDirector::StaticClass());
+    if (!CampaignDirector)
+        UE_LOG(LogTemp, Warning, TEXT("KINNULL: native sector director not available"));
     // Preserve the authored PlayerStart in /Game/Kinnull/Maps/Awakening.
     // Only create a fallback when an older manually opened map has none.
     // Spawning an additional start every run would make player placement ambiguous.
@@ -209,7 +215,14 @@ FString AKinnullNativeGameMode::CurrentObjective() const
         return State->bOuterGateOpen
         ? TEXT("Cross OUTER GATE (10,5). Reach EXIT (11,7) and press E.")
         : TEXT("Open OUTER GATE: hack CONSOLE (9,7) or recursively assimilate gate near (10,5).");
-    case EKinnullPhase::Complete: return TEXT("MISSION COMPLETE. Press R to start a separate new campaign.");
+    case EKinnullPhase::Complete:
+        if (CampaignDirector && !CampaignDirector->IsCampaignComplete())
+            return FString::Printf(
+                TEXT("AWAKENING COMPLETE | SECTOR %d/5 %s | ENEMIES %d/%d | %s"),
+                CampaignDirector->GetCurrentSector(), *CampaignDirector->GetSectorName(),
+                CampaignDirector->GetSectorEliminations(), CampaignDirector->GetSectorGoal(),
+                CampaignDirector->IsBossReady() ? TEXT("GUARDIAN INBOUND") : TEXT("DEFEND THE FACILITY"));
+        return TEXT("AWAKENING + ALL FIVE SECTORS COMPLETE. Press R to replay Awakening.");
     }
     return TEXT("Unknown phase");
 }
@@ -495,6 +508,18 @@ void AKinnullNativeGameMode::Tick(float DeltaSeconds)
     }
     DodgeImmunity = FMath::Max(0.f, DodgeImmunity - DeltaSeconds);
     PlayerWeaponCooldown = FMath::Max(0.f, PlayerWeaponCooldown - DeltaSeconds);
+    // The sector gauntlet begins only after the original Awakening mission is
+    // complete, preserving its existing puzzle, checkpoint and escape route.
+    if (State->Phase == EKinnullPhase::Complete && CampaignDirector &&
+        !CampaignDirector->IsCampaignComplete())
+    {
+        NextSectorEncounterDelay = FMath::Max(0.f, NextSectorEncounterDelay - DeltaSeconds);
+        if (NextSectorEncounterDelay <= 0.f && !IsCombatActive())
+        {
+            SpawnSectorEncounter();
+            NextSectorEncounterDelay = 8.f;
+        }
+    }
     SentryTimer += DeltaSeconds;
     SaveTimer += DeltaSeconds;
     HudTimer += DeltaSeconds;
@@ -512,6 +537,29 @@ void AKinnullNativeGameMode::Tick(float DeltaSeconds)
     if (HudTimer >= 0.25f)
     {
         HudTimer = 0.f;
+        if (CampaignDirector && State->Phase == EKinnullPhase::Complete &&
+            Player->StrataHUD)
+        {
+            FString BossName;
+            int32 BossPhase = 1;
+            float BossHealth = 0.f;
+            for (const AKinnullCombatEnemy* Enemy : CombatEnemies)
+            {
+                if (IsValid(Enemy) && Enemy->IsBoss() && !Enemy->IsDefeated())
+                {
+                    BossName = Enemy->GetBossName();
+                    BossPhase = Enemy->GetBossPhase();
+                    BossHealth = Enemy->HealthFraction();
+                    break;
+                }
+            }
+            Player->StrataHUD->UpdateCampaign(
+                CampaignDirector->GetCurrentSector(),
+                CampaignDirector->GetSectorEliminations(),
+                CampaignDirector->GetSectorGoal(),
+                CampaignDirector->GetScrap(), BossName, BossPhase,
+                BossHealth, CampaignDirector->IsCampaignComplete());
+        }
         if (GEngine)
         {
             const FString Status = FString::Printf(TEXT(
@@ -537,6 +585,14 @@ bool AKinnullNativeGameMode::IsCombatActive() const
 }
 void AKinnullNativeGameMode::StartCombatWave(int32 Wave)
 {
+    if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+    {
+        if (AKinnullNativePawn* Player = Cast<AKinnullNativePawn>(PC->GetPawn()))
+        {
+            if (Player->StrataVisuals) Player->StrataVisuals->SetEntropyHeat(Wave);
+            if (Player->StrataHUD) Player->StrataHUD->UpdateEntropyHeat(Wave);
+        }
+    }
     if (!State || State->Phase == EKinnullPhase::Complete) return;
     if (Wave == 1 && bCombatActivated) return;
     if (Wave == 2 && bBossSpawned) return;
@@ -565,11 +621,107 @@ void AKinnullNativeGameMode::StartCombatWave(int32 Wave)
     }
     else Notice(TEXT("ARMED PATROL ENGAGED. LMB or gamepad trigger attacks. Shift dodges."),FColor::Yellow);
 }
+void AKinnullNativeGameMode::ApplySectorAtmosphere(int32 Sector)
+{
+    if (!GetWorld()) return;
+    // Five distinct rendered lighting identities within the existing arena.
+    // Finished, separately authored maps are still an art/release task.
+    const FLinearColor Tints[5] = {
+        FLinearColor(0.04f, 0.75f, 1.00f),
+        FLinearColor(0.25f, 0.55f, 1.00f),
+        FLinearColor(0.50f, 0.18f, 0.95f),
+        FLinearColor(1.00f, 0.25f, 0.12f),
+        FLinearColor(0.98f, 0.04f, 0.35f)
+    };
+    const int32 Index = FMath::Clamp(Sector, 1, 5) - 1;
+    for (TActorIterator<APointLight> It(GetWorld()); It; ++It)
+    {
+        APointLight* Light = *It;
+        if (IsValid(Light) && Light->PointLightComponent)
+        {
+            Light->PointLightComponent->SetLightColor(Tints[Index]);
+            Light->PointLightComponent->SetIntensity(6500.f + 1300.f * Index);
+        }
+    }
+    for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+    {
+        ADirectionalLight* Light = *It;
+        if (IsValid(Light) && Light->GetLightComponent())
+            Light->GetLightComponent()->SetLightColor(
+                FMath::Lerp(FLinearColor(0.18f, 0.40f, 0.62f),
+                    Tints[Index], 0.45f));
+    }
+}
+
+void AKinnullNativeGameMode::SpawnSectorEncounter()
+{
+    if (!CampaignDirector || CampaignDirector->IsCampaignComplete() ||
+        !GetWorld() || IsCombatActive()) return;
+
+    const int32 Sector = FMath::Clamp(CampaignDirector->GetCurrentSector(), 1, 5);
+    const bool bGuardian = CampaignDirector->IsBossReady();
+    ApplySectorAtmosphere(Sector);
+    const TArray<FIntPoint> Points = bGuardian
+        ? TArray<FIntPoint>{ FIntPoint(9, 6) }
+        : TArray<FIntPoint>{
+            FIntPoint(8, 2), FIntPoint(8, 6), FIntPoint(9, 4)
+        };
+
+    int32 Spawned = 0;
+    for (int32 Index = 0; Index < Points.Num(); ++Index)
+    {
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        AKinnullCombatEnemy* Enemy = GetWorld()->SpawnActor<AKinnullCombatEnemy>(
+            AKinnullCombatEnemy::StaticClass(),
+            FTransform(FRotator::ZeroRotator,
+                       Grid(Points[Index].X, Points[Index].Y, 130.f)),
+            Params);
+        if (Enemy)
+        {
+            Enemy->Initialize(Sector * 2 + Index, bGuardian);
+            CombatEnemies.Add(Enemy);
+            ++Spawned;
+        }
+    }
+    if (Spawned > 0)
+    {
+        const int32 Heat = FMath::Clamp(Sector, 0, 5);
+        if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+        {
+            if (AKinnullNativePawn* Player = Cast<AKinnullNativePawn>(PC->GetPawn()))
+            {
+                if (Player->StrataVisuals) Player->StrataVisuals->SetEntropyHeat(Heat);
+                if (Player->StrataHUD) Player->StrataHUD->UpdateEntropyHeat(Heat);
+            }
+        }
+        Notice(FString::Printf(
+            bGuardian ? TEXT("SECTOR %d: GUARDIAN CHALLENGE")
+                      : TEXT("SECTOR %d: HOSTILE COMBAT PATROL"),
+            Sector), bGuardian ? FColor::Red : FColor::Cyan);
+        if (bGuardian)
+        {
+            for (const AKinnullCombatEnemy* Enemy : CombatEnemies)
+                if (IsValid(Enemy) && Enemy->IsBoss() && !Enemy->IsDefeated())
+                {
+                    Notice(FString::Printf(TEXT("GUARDIAN: %s - SECTOR %d"),
+                        *Enemy->GetBossName(), Sector), FColor::Red);
+                    break;
+                }
+        }
+    }
+}
+
 void AKinnullNativeGameMode::FireWeapon(AKinnullNativePawn* Player)
 {
-    if (!Player || !State || State->Phase != EKinnullPhase::Escape ||
+    const bool bCampaignCombat = State && State->Phase == EKinnullPhase::Complete &&
+        CampaignDirector && !CampaignDirector->IsCampaignComplete();
+    if (!Player || !State ||
+        (State->Phase != EKinnullPhase::Escape && !bCampaignCombat) ||
         State->Host == EKinnullHost::Signal || PlayerWeaponCooldown > 0.f) return;
-    PlayerWeaponCooldown = State->Host == EKinnullHost::Security ? 0.35f : 0.58f;
+    PlayerWeaponCooldown = FMath::Max(0.05f,
+        (State->Host == EKinnullHost::Security ? 0.35f : 0.58f) *
+        (1.f - Player->GetRelicCooldownReduction()));
     Player->TriggerCombatAttack();
     AKinnullCombatEnemy* Target = nullptr;
     float Best = 1150.f;
@@ -599,9 +751,38 @@ void AKinnullNativeGameMode::FireWeapon(AKinnullNativePawn* Player)
         Notice(TEXT("Shot blocked by structural geometry."),FColor::Yellow);
         return;
     }
-    const float Power = State->Host == EKinnullHost::Security ?
-        (State->bRecursive ? 55.f : 38.f) : 20.f;
+    const float Power = (State->Host == EKinnullHost::Security ?
+        (State->bRecursive ? 55.f : 38.f) : 20.f) * Player->GetRelicDamageMultiplier();
     const float Applied = Target->ReceiveKinnullDamage(Power);
+    if (Applied > 0.f)
+    {
+        Player->NotifyCombatDamage(Applied);
+        if (Target->IsDefeated() && CampaignDirector &&
+            State->Phase == EKinnullPhase::Complete)
+        {
+            if (Target->IsBoss())
+            {
+                if (CampaignDirector->CompleteSectorBoss())
+                    Notice(FString::Printf(TEXT("SECTOR CLEARED! PROGRESS %d/5"),
+                        CampaignDirector->GetCurrentSector()), FColor::Green);
+            }
+            else if (CampaignDirector->RecordSectorElimination() &&
+                     CampaignDirector->IsBossReady())
+                Notice(TEXT("SECTOR THRESHOLD REACHED: A GUARDIAN IS INBOUND"), FColor::Yellow);
+        }
+        if (Target->IsBoss() && Target->IsDefeated())
+        {
+            FStrataCrawlGear Prime;
+            Prime.ItemId = FName(TEXT("KINNULL_GENESIS_PRIME_FIREWALL"));
+            Prime.DisplayName = TEXT("Genesis Prime: Firewall Heart");
+            Prime.Rarity = EStrataCrawlRarity::Genesis;
+            Prime.RequiredRiderLevel = 1;
+            Prime.DamageMultiplier = 1.25f;
+            Prime.CooldownReduction = 0.10f;
+            Prime.GrantedComboModifier = FName(TEXT("KINNULL_PRISMATIC_CRIMSON"));
+            Player->GrantStrataRelic(Prime);
+        }
+    }
     Notice(FString::Printf(TEXT("TARGET HIT: %.0f damage. Host %s."),
         Applied,State->Host == EKinnullHost::Security ? TEXT("SECURITY") : TEXT("MAINTENANCE")));
     if (!IsCombatActive())
@@ -613,7 +794,10 @@ void AKinnullNativeGameMode::FireWeapon(AKinnullNativePawn* Player)
 }
 void AKinnullNativeGameMode::Dodge(AKinnullNativePawn* Player)
 {
-    if (!State || !Player || State->Phase != EKinnullPhase::Escape ||
+    const bool bCampaignCombat = State && State->Phase == EKinnullPhase::Complete &&
+        CampaignDirector && !CampaignDirector->IsCampaignComplete();
+    if (!State || !Player ||
+        (State->Phase != EKinnullPhase::Escape && !bCampaignCombat) ||
         State->Host == EKinnullHost::Signal || DodgeImmunity > 0.f) return;
     DodgeImmunity = .62f;
     Player->AddActorWorldOffset(Player->GetActorForwardVector() * 190.f,true);
@@ -621,7 +805,9 @@ void AKinnullNativeGameMode::Dodge(AKinnullNativePawn* Player)
 }
 void AKinnullNativeGameMode::ApplyEnemyAttack(int32 Damage)
 {
-    if (!State || State->Phase != EKinnullPhase::Escape ||
+    const bool bCampaignCombat = State && State->Phase == EKinnullPhase::Complete &&
+        CampaignDirector && !CampaignDirector->IsCampaignComplete();
+    if (!State || (State->Phase != EKinnullPhase::Escape && !bCampaignCombat) ||
         State->Host == EKinnullHost::Signal) return;
     if (DodgeImmunity > 0.f || bPredictionArmed)
     {

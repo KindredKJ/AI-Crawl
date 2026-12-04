@@ -15,7 +15,7 @@
     "android:build": "npm run build && npx cap sync android && cd android && ./gradlew assembleRelease",
     "android:bundle": "npm run build && npx cap sync android && cd android && ./gradlew bundleRelease",
     "test": "npm run test:unit && npm run test:contracts",
-    "test:native-source": "node scripts/verify-kinnull-native.mjs",
+    "test:native-source": "node scripts/verify-kinnull-native.mjs && node scripts/verify-stratacrawl-native.mjs",
     "test:unit": "tsx --test tests/unit/*.test.ts tests/*.test.ts",
     "test:contracts": "hardhat test",
     "contracts:compile": "hardhat compile",

@@ -8,6 +8,7 @@
 class AKinnullNativePawn;
 class AKinnullPropActor;
 class AKinnullCombatEnemy;
+class AStrataCrawlProgressionDirector;
 class USoundBase;
 class ADirectionalLight;
 class ASkyLight;
@@ -37,9 +38,15 @@ public:
     FString GetNativeStatus() const;
     FString GetNativeNotice() const { return LastNotice; }
     float GetNativeIntegrity() const { return Integrity(); }
+    int32 GetNativeHull() const { return State ? State->Hull : 5; }
+    AStrataCrawlProgressionDirector* GetCampaignDirector() const { return CampaignDirector; }
 
 private:
     UPROPERTY(Transient) TObjectPtr<UKinnullNativeSaveGame> State;
+    UPROPERTY(Transient) TObjectPtr<AStrataCrawlProgressionDirector> CampaignDirector;
+    float NextSectorEncounterDelay = 8.f;
+    void SpawnSectorEncounter();
+    void ApplySectorAtmosphere(int32 Sector);
     UPROPERTY(Transient) TArray<TObjectPtr<AKinnullPropActor>> Props;
     UPROPERTY(Transient) TObjectPtr<AKinnullPropActor> InnerGate;
     UPROPERTY(Transient) TObjectPtr<AKinnullPropActor> OuterGate;

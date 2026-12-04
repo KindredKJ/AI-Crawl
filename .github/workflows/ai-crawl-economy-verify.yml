@@ -6,6 +6,8 @@ on:
       - 'contracts/**'
       - 'src/**'
       - 'scripts/**'
+      - 'Tools/**'
+      - 'clients/unreal/**'
       - 'test/**'
       - 'tests/**'
       - 'package.json'
@@ -30,6 +32,8 @@ jobs:
           cache: npm
       - name: Check dependency lock and native migration consistency
         run: node scripts/check-dependency-integrity.mjs
+      - name: Verify real native economy and projection source contracts
+        run: python3 Tools/VerifyEconomyAndProjection.py
       - name: Install lockfile dependencies
         run: npm ci --no-audit --no-fund
       - name: TypeScript integrity

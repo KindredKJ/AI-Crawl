@@ -23,6 +23,8 @@ jobs:
           cache: npm
       - name: Check dependency lock and native migration consistency
         run: node scripts/check-dependency-integrity.mjs
+      - name: Check actual native economy, save and dependency contracts
+        run: python3 Tools/VerifyEconomyAndProjection.py
       - run: npm ci
       - name: Block high and critical production dependency vulnerabilities
         run: npm audit --omit=dev --audit-level=high
