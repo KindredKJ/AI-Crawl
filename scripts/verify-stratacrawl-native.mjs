@@ -42,6 +42,8 @@ for (const fn of ['SubmitAIMovement', 'SubmitAIAction', 'SetControlAuthority',
   'GetRelicCooldownReduction', 'NotifyCombatDamage', 'TryInitializeStrataHUD'])
   assert.ok(pawn.includes('::' + fn + '('), 'Missing wired pawn function ' + fn);
 assert.match(pawn, /InputAuthority == EStrataCrawlAuthority::AIAutonomous/);
+assert.match(ph, /LastAIMovementUpdateTime/);
+assert.match(pawn, /GetTimeSeconds\(\) - LastAIMovementUpdateTime > 0\.35f/);
 assert.match(pawn, /CreateDefaultSubobject<UPostProcessComponent>/);
 assert.match(pawn, /CreateWidget<UStrataCrawlHUDWidget>/);
 assert.match(mode, /Target->IsBoss\(\) && Target->IsDefeated\(\)/);
