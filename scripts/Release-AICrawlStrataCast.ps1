@@ -88,15 +88,20 @@ $commit = (& git -C $repo rev-parse HEAD 2>$null | Select-Object -First 1)
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($commit)) {
     throw 'Git source commit is required for traceable release evidence.'
 }
-# Stable numeric semantic patch from the source commit enables safe side-by-side
-# native installations without reusing "0.1.0" for different builds.
-$patch = [Convert]::ToUInt32($commit.Substring(0,7),16)
+# Distinguish a just-compiled source build from a reused binary: a reused
+# package cannot truthfully inherit the current Git commit's build provenance.
+$sourceCommit = if ($UseExistingPackage) { $null } else { $commit }
+$versionSeed = if ($UseExistingPackage) {
+    (Get-FileHash -LiteralPath $exe[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+} else { $commit }
+$patch = [Convert]::ToUInt32($versionSeed.Substring(0,7),16)
 $version = "0.1.$patch"
 $hashManifest = Join-Path $manifestFolder "ai-crawl-shipping-files-$timestamp.json"
 [PSCustomObject]@{
     project = 'AI Crawl / KINNULL'
     runtime = 'Unreal Engine 5.8 Win64 Shipping'
-    sourceCommit = $commit
+    sourceCommit = $sourceCommit
+    buildProvenance = if ($UseExistingPackage) { 'reused archive: source not independently verified' } else { 'current Git commit: Unreal BuildCookRun invoked' }
     createdUtc = (Get-Date).ToUniversalTime().ToString('o')
     packageRoot = $ArchiveDirectory
     files = $files
