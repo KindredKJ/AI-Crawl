@@ -10,6 +10,8 @@
 #include "JsonObjectConverter.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/MeshComponent.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Engine/World.h"
@@ -153,6 +155,34 @@ UStrataCrawlVisualComponent::UStrataCrawlVisualComponent()
     PrimaryComponentTick.bCanEverTick = true;
 }
 
+void UStrataCrawlVisualComponent::BeginPlay()
+{
+    Super::BeginPlay();
+    BuildMaterialBindings();
+    UpdateVisuals();
+}
+
+void UStrataCrawlVisualComponent::BuildMaterialBindings()
+{
+    DynamicRelicMaterials.Reset();
+    AActor* Owner = GetOwner();
+    if (!Owner) return;
+
+    TArray<UMeshComponent*> Meshes;
+    Owner->GetComponents<UMeshComponent>(Meshes);
+    for (UMeshComponent* Mesh : Meshes)
+    {
+        if (!IsValid(Mesh)) continue;
+        for (int32 MaterialIndex = 0; MaterialIndex < Mesh->GetNumMaterials(); ++MaterialIndex)
+        {
+            if (!Mesh->GetMaterial(MaterialIndex)) continue;
+            if (UMaterialInstanceDynamic* MID =
+                Mesh->CreateDynamicMaterialInstance(MaterialIndex))
+                DynamicRelicMaterials.AddUnique(MID);
+        }
+    }
+}
+
 FLinearColor UStrataCrawlVisualComponent::RarityColor(EStrataCrawlRarity Rarity, float Seconds)
 {
     switch (Rarity)
@@ -230,6 +260,23 @@ void UStrataCrawlVisualComponent::UpdateVisuals()
             PP->Settings.BloomIntensity = 0.4f + 0.7f * Normalized;
         }
     }
+    // Cache MIDs once; never rebuild every frame. These parameter values take
+    // effect when the bound mesh materials actually declare them.
+    const float PulsePhase = World->GetTimeSeconds() * (3.f + 5.f * Normalized);
+    const float PulseValue = bGenesisAura
+        ? (0.5f + 0.5f * FMath::Sin(PulsePhase)) : 0.f;
+    for (UMaterialInstanceDynamic* MID : DynamicRelicMaterials)
+    {
+        if (!IsValid(MID)) continue;
+        MID->SetScalarParameterValue(TEXT("PrismaticShiftSpeed"),
+            bGenesisAura ? (1.5f + 4.f * Normalized) : 0.f);
+        MID->SetScalarParameterValue(TEXT("CrimsonEmissiveIntensity"),
+            bGenesisAura ? (2.f + 4.f * Heat + 2.f * Normalized) : 0.f);
+        MID->SetScalarParameterValue(TEXT("GenesisPrimePulse"), PulseValue);
+        MID->SetVectorParameterValue(TEXT("GenesisPrimeColor"),
+            RarityColor(EStrataCrawlRarity::Genesis, World->GetTimeSeconds()));
+    }
+
     if (!VisualParameters) return;
 
     const auto Scalar = [&](const FName Name, float Value)
