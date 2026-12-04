@@ -34,6 +34,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<UPostProcessComponent> StrataPostProcess;
     UPROPERTY(BlueprintReadOnly, Category="AI Crawl|HUD") TObjectPtr<UStrataCrawlHUDWidget> StrataHUD;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI Crawl|Control") EStrataCrawlAuthority InputAuthority = EStrataCrawlAuthority::HumanOnly;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI Crawl|Control") bool bUseNativeTacticalFallback = true;
 
     UFUNCTION(BlueprintCallable, Category="AI Crawl|Control")
     void SetControlAuthority(EStrataCrawlAuthority Mode);
@@ -85,10 +86,14 @@ private:
     void PurchaseSkill6();
     void ToggleOfflinePatrol();
     void ClaimOfflinePatrol();
+    void CycleControlAuthority();
+    void NativeTacticalDecision();
     bool HasNativeSkill(FName Id) const;
 
     FVector2D AIDirectionalInput = FVector2D::ZeroVector;
     float LastAIMovementUpdateTime = -1000.f;
+    float LastExternalAIMovementTime = -1000.f;
+    float NextNativeTacticalDecisionTime = 0.f;
     bool bDispatchingAI = false;
     int32 ComboChain = 0;
     float PreviousHitTime = -1000.f;
