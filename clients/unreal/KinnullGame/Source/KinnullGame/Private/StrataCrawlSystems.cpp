@@ -115,7 +115,16 @@ bool UStrataCrawlSaveSubsystem::LoadMasterState()
     };
 
     const FString Target = SavePath();
-    return TryLoad(Target) || TryLoad(Target + TEXT(".bak"));
+    if (TryLoad(Target)) return true;
+
+    const FString Backup = Target + TEXT(".bak");
+    if (!TryLoad(Backup)) return false;
+
+    // Restore the last valid snapshot so a later save cannot replace the
+    // only good .bak with a corrupt primary. Keep the .bak intact if copy fails.
+    if (IFileManager::Get().Copy(*Target, *Backup, true, true) != COPY_OK)
+        UE_LOG(LogTemp, Warning, TEXT("STRATACAST: backup loaded but primary restore failed"));
+    return true;
 }
 
 UStrataCrawlVisualComponent::UStrataCrawlVisualComponent()
