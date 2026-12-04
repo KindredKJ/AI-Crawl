@@ -41,15 +41,21 @@ pwsh -File .\scripts\Release-AICrawlStrataCast.ps1 -StrataCastRoot 'C:\KindredLa
 
 The release script verifies sources and package dependencies, compiles and cooks
 the *actual* UE5.8 Win64 Shipping executable, writes per-file SHA-256 receipts,
-and calls the StrataCast console's Ed25519 sign/verify implementation. With
-`-StartLive`, it launches the signed game and starts the native-window
-capture/recording supervisor.
+and calls the StrataCast console's Ed25519 sign/verify implementation.
+It then installs the checked files into the real, versioned console library
+under `.stratacast/native-installed/game.kindred.aicrawl/<version>/`.
+An exact second installation is reused; a conflicting build with the same
+version is refused without deleting the previous install. Signed versions
+use a source-commit-derived numeric version on new builds.
+With `-StartLive`, it launches the **installed** game and starts the
+native-window capture/recording supervisor.
 
 The stream key is entered at a **local hidden prompt**. Do not paste it into
 chat, scripts, Git, or command history.
 
 For a previously signed archive that has already been compiled and verified,
-the native live launcher can run without rebuilding:
+the native live launcher can run without rebuilding. Supply the actual
+installed `packageRoot` and `manifestPath` printed by the installer:
 
 ```powershell
 pwsh -File .\scripts\Start-AICrawlStrataCastLive.ps1 -StrataCastRoot 'C:\KindredLabs\StrataCast' -PackageRoot '.\build\kinnull-native-shipping' -SignedManifest '.\build\release-manifests\ai-crawl-stratacast-signed-<actual-generated-timestamp>.json'
