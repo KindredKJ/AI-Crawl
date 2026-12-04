@@ -9,7 +9,9 @@ param(
     [string]$PrivateKey = '',
     [string]$PublicKey = '',
     [switch]$UseExistingPackage,
-    [switch]$Launch
+    [switch]$Launch,
+    [switch]$StartLive,
+    [ValidateSet('720p30','1080p30')][string]$StreamQuality = '720p30'
 )
 
 Set-StrictMode -Version Latest
@@ -19,6 +21,9 @@ if ($PSVersionTable.PSVersion.Major -lt 7) {
 }
 if ($env:OS -ne 'Windows_NT') {
     throw 'UE 5.8 Win64 release packaging must run on an authorized Windows UE build host.'
+}
+if ($Launch -and $StartLive) {
+    throw 'Use -StartLive (which launches the signed game), or -Launch, not both.'
 }
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $project = Join-Path $repo 'clients\unreal\KinnullGame\KinnullGame.uproject'
@@ -113,3 +118,20 @@ if (-not $? -or -not (Test-Path -LiteralPath $signedManifest -PathType Leaf)) {
 Write-Host "SIGNED + VERIFIED StrataCast native bundle: $signedManifest" -ForegroundColor Green
 Write-Host "Source commit: $commit; files: $($files.Count); Win64 executable(s): $($exe.Count)"
 Write-Host 'Actual 15-minute playthrough, controller testing, FPS profiling and distribution acceptance remain independent release requirements.'
+if ($StartLive) {
+    $liveLauncher = Join-Path $repo 'scripts\Start-AICrawlStrataCastLive.ps1'
+    if (-not (Test-Path -LiteralPath $liveLauncher -PathType Leaf)) {
+        throw "StrataCast native video launcher is missing: $liveLauncher"
+    }
+    $liveArgs = @{
+        StrataCastRoot = $StrataCastRoot
+        PackageRoot = $ArchiveDirectory
+        SignedManifest = $signedManifest
+        KeyId = $KeyId
+        Quality = $StreamQuality
+    }
+    if (-not [string]::IsNullOrWhiteSpace($PublicKey)) {
+        $liveArgs.PublicKey = $PublicKey
+    }
+    & $liveLauncher @liveArgs
+}
