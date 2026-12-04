@@ -96,6 +96,9 @@ public:
     UFUNCTION(BlueprintPure, Category="AI Crawl|Campaign")
     int32 GetSectorGoal() const;
 
+    UFUNCTION(BlueprintPure, Category="AI Crawl|Campaign")
+    int32 GetScrap() const;
+
 private:
     UStrataCrawlSaveSubsystem* Saved() const;
     void InitializeDefaults();
