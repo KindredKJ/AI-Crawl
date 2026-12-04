@@ -185,11 +185,17 @@ bool AStrataCrawlProgressionDirector::SetOfflinePatrolEnabled(bool bEnabled)
 {
     UStrataCrawlSaveSubsystem* S = Saved();
     if (!S) return false;
+    if (S->CurrentState().bPatrolEnabled == bEnabled) return true;
+    // Settle only when there is sufficient elapsed time. A recent enable
+    // must never prevent disable; the player can stop patrol immediately.
+    if (S->CurrentState().bPatrolEnabled && !bEnabled)
+    {
+        const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
+        const int64 Elapsed = Now - S->CurrentState().LastPatrolSettlementUtc;
+        if (Elapsed >= 120 && !ClaimOfflinePatrol()) return false;
+    }
     const FStrataCrawlMasterSave Previous = S->CurrentState();
     FStrataCrawlMasterSave& P = S->MutableState();
-    // Enabling resets the accrual clock: no backdated or arbitrary rewards.
-    // Disabling settles actual elapsed capped rewards before turning off.
-    if (P.bPatrolEnabled && !bEnabled && !ClaimOfflinePatrol()) return false;
     P.bPatrolEnabled = bEnabled;
     P.LastPatrolSettlementUtc = bEnabled ? FDateTime::UtcNow().ToUnixTimestamp() : 0;
     if (!S->SaveMasterState())
