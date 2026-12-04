@@ -70,6 +70,7 @@ public:
     UFUNCTION(BlueprintPure, Category="AI Crawl|Save") FStrataCrawlMasterSave GetSavedState() const { return Payload; }
     UFUNCTION(BlueprintCallable, Category="AI Crawl|Save") void SetSavedState(const FStrataCrawlMasterSave& NewState);
     FStrataCrawlMasterSave& MutableState() { return Payload; }
+    const FStrataCrawlMasterSave& CurrentState() const { return Payload; }
 
 private:
     FString SavePath() const;
