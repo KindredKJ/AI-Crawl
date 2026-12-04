@@ -161,6 +161,11 @@ public:
     UFUNCTION(BlueprintCallable, Category="AI Crawl|HUD")
     void UpdateEntropyHeat(int32 HeatLevel);
 
+    UFUNCTION(BlueprintCallable, Category="AI Crawl|HUD")
+    void UpdateCampaign(int32 Sector, int32 Eliminations, int32 Goal,
+        int32 ScrapBalance, const FString& GuardianName, int32 GuardianPhase,
+        float GuardianHealthFraction, bool bComplete);
+
 private:
     UPROPERTY(Transient) TObjectPtr<UTextBlock> ComboCounter;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> ComboName;
@@ -169,6 +174,9 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTextBlock> LevelLabel;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> AuthorityLabel;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> EntropyLabel;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> CampaignLabel;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> ScrapLabel;
+    UPROPERTY(Transient) TObjectPtr<UTextBlock> GuardianLabel;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> LootLabel;
     UPROPERTY(Transient) TObjectPtr<UTextBlock> SkillLabel;
     bool bGenesisBanner = false;
