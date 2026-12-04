@@ -5,6 +5,15 @@
 #include "StrataCrawlSystems.h"
 #include "StrataProgressionComponent.generated.h"
 
+USTRUCT()
+struct FStrataCrawlAbilitySnapshot
+{
+    GENERATED_BODY()
+    UPROPERTY() int32 FormatVersion = 1;
+    UPROPERTY() float EnvironmentResistance = 1.f;
+    UPROPERTY() TArray<FStrataCrawlAbilityRecord> Abilities;
+};
+
 /** Training is saved at the GameInstance level, not tied to a map or weather. */
 UCLASS(ClassGroup=(StrataCast), meta=(BlueprintSpawnableComponent))
 class KINNULLGAME_API UStrataProgressionComponent : public UActorComponent
