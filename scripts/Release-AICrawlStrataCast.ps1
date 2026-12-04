@@ -88,7 +88,10 @@ $commit = (& git -C $repo rev-parse HEAD 2>$null | Select-Object -First 1)
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($commit)) {
     throw 'Git source commit is required for traceable release evidence.'
 }
-$version = "0.1.0-$($commit.Substring(0,12))"
+# Stable numeric semantic patch from the source commit enables safe side-by-side
+# native installations without reusing "0.1.0" for different builds.
+$patch = [Convert]::ToUInt32($commit.Substring(0,7),16)
+$version = "0.1.$patch"
 $hashManifest = Join-Path $manifestFolder "ai-crawl-shipping-files-$timestamp.json"
 [PSCustomObject]@{
     project = 'AI Crawl / KINNULL'
@@ -106,6 +109,7 @@ $signArgs = @{
     StrataCastRoot = $StrataCastRoot
     PackageRoot = $ArchiveDirectory
     KeyId = $KeyId
+    GameVersion = $version
     OutputManifest = $signedManifest
 }
 if (-not [string]::IsNullOrWhiteSpace($PrivateKey)) { $signArgs.PrivateKey = $PrivateKey }
