@@ -29,11 +29,17 @@ public:
     bool IsDefeated() const { return Health <= 0.f; }
     float HealthFraction() const { return MaxHealth > 0.f ? Health / MaxHealth : 0.f; }
     bool IsBoss() const { return bIsBoss; }
+    int32 GetBossSector() const { return BossSector; }
+    int32 GetBossPhase() const { return BossPhase; }
+    FString GetBossName() const;
 private:
     float Health = 60.f;
     float MaxHealth = 60.f;
     float Speed = 175.f;
     float NextAttack = 0.f;
     bool bIsBoss = false;
+    int32 BossSector = 1;
+    int32 BossPhase = 1;
+    float BurstTimer = 0.f;
     UPROPERTY(Transient) TObjectPtr<AKinnullNativePawn> Target;
 };
