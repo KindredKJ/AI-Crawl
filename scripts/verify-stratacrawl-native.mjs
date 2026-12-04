@@ -1,0 +1,53 @@
+// Source-bound native integration gate. UE C++ compile, cook and playtest are separate.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const path = 'clients/unreal/KinnullGame/';
+const source = (file) => readFileSync(path + file, 'utf8');
+const h = source('Source/KinnullGame/Public/StrataCrawlSystems.h');
+const cpp = source('Source/KinnullGame/Private/StrataCrawlSystems.cpp');
+const ph = source('Source/KinnullGame/Public/KinnullNativePawn.h');
+const pawn = source('Source/KinnullGame/Private/KinnullNativePawn.cpp');
+const mode = source('Source/KinnullGame/Private/KinnullNativeGameMode.cpp');
+const build = source('Source/KinnullGame/KinnullGame.Build.cs');
+const project = JSON.parse(source('KinnullGame.uproject'));
+assert.equal(project.EngineAssociation, '5.8');
+assert.ok(project.Modules.some(m => m.Name === 'KinnullGame' && m.Type === 'Runtime'));
+for (const module of ['CoreUObject', 'Engine', 'UMG', 'Slate', 'SlateCore', 'Json', 'JsonUtilities'])
+  assert.ok(build.includes('"' + module + '"'), 'Missing module ' + module);
+for (const symbol of ['UStrataCrawlSaveSubsystem', 'UStrataCrawlVisualComponent',
+  'UStrataCrawlHUDWidget', 'FStrataCrawlMasterSave', 'FStrataCrawlGear',
+  'EStrataCrawlAuthority', 'EStrataCrawlRarity'])
+  assert.ok(h.includes(symbol), 'Missing native contract ' + symbol);
+for (const key of ['RiderLevel', 'CurrentXP', 'ReclaimedKINNULLShards',
+  'LiberatedSectors', 'UnlockedSkillNodes', 'UnlockedInventory',
+  'DiscoveredLoreIds', 'LastSafeWorldLocation'])
+  assert.ok(h.includes(key), 'Missing save payload field ' + key);
+for (const fn of ['SaveMasterState', 'LoadMasterState', 'SetOverclock',
+  'SetEntropyHeat', 'SetActiveRelic', 'UpdateCombo', 'UpdateAuthority',
+  'ShowRelic', 'RarityColor'])
+  assert.ok(cpp.includes('::' + fn + '('), 'Missing implementation ' + fn);
+for (const ref of ['StrataCastMasterSave.json', '.tmp', '.bak',
+  'JsonObjectStringToUStruct', 'UStructToJsonObjectString',
+  'ForceUTF8WithoutBOM', 'Files.Move', 'FMath::IsFinite'])
+  assert.ok(cpp.includes(ref), 'Missing validated recovery operation ' + ref);
+for (const key of ['RiderRelicEmissiveColor', 'StrataSkyHorizonColor',
+  'RelicAuraIntensity', 'DesperationVignetteIntensity', 'SpeedLinesOpacity',
+  'EntropyFogDensity', 'OverclockNormalized'])
+  assert.ok(cpp.includes(key), 'Missing MPC integration ' + key);
+assert.match(cpp, /WidgetTree->ConstructWidget<UBorder>/);
+assert.match(cpp, /FindComponentByClass<UPostProcessComponent>/);
+for (const fn of ['SubmitAIMovement', 'SubmitAIAction', 'SetControlAuthority',
+  'GrantStrataRelic', 'NotifyCombatDamage', 'TryInitializeStrataHUD'])
+  assert.ok(pawn.includes('::' + fn + '('), 'Missing wired pawn function ' + fn);
+assert.match(pawn, /InputAuthority == EStrataCrawlAuthority::AIAutonomous/);
+assert.match(pawn, /CreateDefaultSubobject<UPostProcessComponent>/);
+assert.match(pawn, /CreateWidget<UStrataCrawlHUDWidget>/);
+assert.match(mode, /Target->IsBoss\(\) && Target->IsDefeated\(\)/);
+assert.match(mode, /Player->NotifyCombatDamage\(Applied\)/);
+assert.match(mode, /Player->GrantStrataRelic\(Prime\)/);
+for (const fragment of ['StrataProgressionAndLoot.h', 'StrataChronicleSubsystem.h',
+  'StrataDualInputRouter.h', 'AICRAWL_API'])
+  assert.ok(!h.includes(fragment) && !cpp.includes(fragment), 'Missing class dependency still referenced: ' + fragment);
+console.log('STRATACRAWL_NATIVE_SOURCE_CONTRACT_PASS: real KinnullGame integration, UMG, five rarities, postprocess, AI authority, save+backup, boss reward');
+console.log('NOTE: this does not prove Unreal 5.8 compilation, gameplay FPS, or signed packaging.');
