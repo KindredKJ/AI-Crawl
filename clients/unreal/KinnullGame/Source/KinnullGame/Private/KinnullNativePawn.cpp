@@ -203,6 +203,17 @@ void AKinnullNativePawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     TryInitializeStrataHUD();
+    if (ComboChain > 0 && GetWorld() &&
+        GetWorld()->GetTimeSeconds() - PreviousHitTime > 2.5f)
+    {
+        ComboChain = 0;
+        if (StrataVisuals) StrataVisuals->SetOverclock(1.f, false);
+        if (StrataHUD)
+        {
+            StrataHUD->UpdateCombo(FName(TEXT("READY")), 0, 0.f);
+            StrataHUD->UpdateOverclock(1.f, false);
+        }
+    }
     if (InputAuthority != EStrataCrawlAuthority::HumanOnly)
     {
         const FVector2D Move = AIDirectionalInput.GetClampedToMaxSize(1.f);
