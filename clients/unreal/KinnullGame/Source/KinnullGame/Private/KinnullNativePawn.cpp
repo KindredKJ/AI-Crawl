@@ -59,7 +59,19 @@ void AKinnullNativePawn::BeginPlay()
     if (UGameInstance* GI = GetGameInstance())
     {
         if (UStrataCrawlSaveSubsystem* Saves = GI->GetSubsystem<UStrataCrawlSaveSubsystem>())
+        {
             Saves->LoadMasterState();
+            const FStrataCrawlMasterSave& P = Saves->CurrentState();
+            if (StrataVisuals && !P.EquippedItemId.IsNone())
+            {
+                const FStrataCrawlGear* Gear = P.UnlockedInventory.FindByPredicate(
+                    [&P](const FStrataCrawlGear& Item)
+                    {
+                        return Item.ItemId == P.EquippedItemId;
+                    });
+                if (Gear) StrataVisuals->SetActiveRelic(*Gear);
+            }
+        }
     }
     if (StrataVisuals) StrataVisuals->SetOverclock(1.f, false);
     TryInitializeStrataHUD();
@@ -287,6 +299,8 @@ void AKinnullNativePawn::GrantStrataRelic(const FStrataCrawlGear& Relic)
 
     const FStrataCrawlMasterSave Previous = P;
     P.UnlockedInventory.Add(Relic);
+    if (P.EquippedItemId.IsNone() || Relic.Rarity == EStrataCrawlRarity::Genesis)
+        P.EquippedItemId = Relic.ItemId;
     if (Relic.Rarity == EStrataCrawlRarity::Genesis)
     {
         ++P.ReclaimedKINNULLShards;
@@ -301,6 +315,57 @@ void AKinnullNativePawn::GrantStrataRelic(const FStrataCrawlGear& Relic)
         UE_LOG(LogTemp, Warning, TEXT("STRATACAST: relic unlock save failed"));
         return;
     }
-    if (StrataVisuals) StrataVisuals->SetActiveRelic(Relic);
+    if (StrataVisuals && P.EquippedItemId == Relic.ItemId)
+        StrataVisuals->SetActiveRelic(Relic);
     if (StrataHUD) StrataHUD->ShowRelic(Relic);
+}
+
+
+bool AKinnullNativePawn::EquipStrataRelic(FName ItemId)
+{
+    if (ItemId.IsNone() || !GetGameInstance()) return false;
+    UStrataCrawlSaveSubsystem* Saves =
+        GetGameInstance()->GetSubsystem<UStrataCrawlSaveSubsystem>();
+    if (!Saves) return false;
+    FStrataCrawlMasterSave& P = Saves->MutableState();
+    const FStrataCrawlGear* Gear = P.UnlockedInventory.FindByPredicate(
+        [&ItemId](const FStrataCrawlGear& G) { return G.ItemId == ItemId; });
+    if (!Gear || P.RiderLevel < Gear->RequiredRiderLevel) return false;
+    if (P.EquippedItemId == ItemId) return true;
+
+    const FName Previous = P.EquippedItemId;
+    P.EquippedItemId = ItemId;
+    if (!Saves->SaveMasterState())
+    {
+        P.EquippedItemId = Previous;
+        return false;
+    }
+    if (StrataVisuals) StrataVisuals->SetActiveRelic(*Gear);
+    return true;
+}
+
+float AKinnullNativePawn::GetRelicDamageMultiplier() const
+{
+    const UGameInstance* GI = GetGameInstance();
+    if (!GI) return 1.f;
+    const UStrataCrawlSaveSubsystem* Saves = GI->GetSubsystem<UStrataCrawlSaveSubsystem>();
+    if (!Saves) return 1.f;
+    const FStrataCrawlMasterSave& P = Saves->CurrentState();
+    const FStrataCrawlGear* Gear = P.UnlockedInventory.FindByPredicate(
+        [&P](const FStrataCrawlGear& G) { return G.ItemId == P.EquippedItemId; });
+    return Gear && P.RiderLevel >= Gear->RequiredRiderLevel
+        ? FMath::Clamp(Gear->DamageMultiplier, 0.f, 1000.f) : 1.f;
+}
+
+float AKinnullNativePawn::GetRelicCooldownReduction() const
+{
+    const UGameInstance* GI = GetGameInstance();
+    if (!GI) return 0.f;
+    const UStrataCrawlSaveSubsystem* Saves = GI->GetSubsystem<UStrataCrawlSaveSubsystem>();
+    if (!Saves) return 0.f;
+    const FStrataCrawlMasterSave& P = Saves->CurrentState();
+    const FStrataCrawlGear* Gear = P.UnlockedInventory.FindByPredicate(
+        [&P](const FStrataCrawlGear& G) { return G.ItemId == P.EquippedItemId; });
+    return Gear && P.RiderLevel >= Gear->RequiredRiderLevel
+        ? FMath::Clamp(Gear->CooldownReduction, 0.f, 0.9f) : 0.f;
 }
