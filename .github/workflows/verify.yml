@@ -20,6 +20,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run test:native-source
+      - name: Check real native economy and persistent projection contracts
+        run: python3 Tools/VerifyEconomyAndProjection.py
       - name: Verify native opening map, playable controls and StrataCast handoff source
         run: node scripts/check-native-opening.mjs
       - run: npm run build
