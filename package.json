@@ -52,7 +52,7 @@
     "typescript": "~5.8.2",
     "@nomicfoundation/hardhat-toolbox": "^6.1.2",
     "dotenv": "^16.6.1",
-    "hardhat": "^2.29.0",
+    "hardhat": "^3.24.0",
     "solc": "0.8.39"
   }
 }
